@@ -10,7 +10,12 @@ from turnos.models import Turno, EstadoTurno, FormaPago
 from turnos.utils import rango_del_dia
 from historias.models import Consulta
 from derivaciones.models import Derivacion, EstadoDerivacion
-from consultorio_salto.permisos import RecepcionOProfesionalMixin, es_recepcion
+from buzon.models import Mensaje
+from consultorio_salto.permisos import (
+    RecepcionOProfesionalMixin,
+    es_admin,
+    es_recepcion,
+)
 
 
 class DashboardView(RecepcionOProfesionalMixin, LoginRequiredMixin, TemplateView):
@@ -63,6 +68,14 @@ class DashboardView(RecepcionOProfesionalMixin, LoginRequiredMixin, TemplateView
         ctx['pacientes_recientes'] = pacientes.order_by('-fecha_alta')[:5]
         ctx['consultas_recientes'] = consultas.select_related('paciente', 'profesional').order_by('-fecha_hora')[:5]
         ctx['hoy'] = hoy
+
+        # ─── Buzón (solo Admin) ──────────────────────────────────
+        if es_admin(self.request.user):
+            ctx['buzon_sin_leer'] = Mensaje.objects.filter(
+                no_leido_admin=True
+            ).count()
+        else:
+            ctx['buzon_sin_leer'] = 0
 
         # ─── Caja del día (solo Recepción/Admin) ─────────────────
         if es_recepcion(self.request.user):

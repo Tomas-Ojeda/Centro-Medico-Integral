@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'auditoria',
     'preferencias',
     'admin_tools',
+    'buzon',
 ]
 
 MIDDLEWARE = [
@@ -181,4 +182,20 @@ PAGOS_VISIBLES_PARA_PROFESIONAL = (
 # consultorio desde la agenda. Recepción/Admin siempre pueden hacerlo.
 PROFESIONAL_PUEDE_LLAMAR_PACIENTE = (
     os.environ.get('PROFESIONAL_PUEDE_LLAMAR_PACIENTE', 'True') == 'True'
+)
+
+# ─── Buzón interno ─────────────────────────────────────────────
+# Aviso opcional por email al Admin cuando llega un mensaje nuevo.
+# BUZON_EMAIL_AVISO vacío = apagado. Puede ser una dirección de correo
+# o "True" para usar los emails de los superusuarios.
+BUZON_EMAIL_AVISO = os.environ.get('BUZON_EMAIL_AVISO', '').strip()
+
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT') or '587')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True') == 'True'
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL',
+    'webmaster@localhost',
 )

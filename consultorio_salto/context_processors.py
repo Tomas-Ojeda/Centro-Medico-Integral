@@ -34,6 +34,8 @@ def roles(request):
             ),
             'solicitudes_pendientes_count': 0,
             'derivaciones_pendientes_count': 0,
+            'buzon_no_leidos_count': 0,
+            'buzon_respuestas_no_leidas_count': 0,
         }
 
     recepcion = es_recepcion(user)
@@ -58,6 +60,24 @@ def roles(request):
             estado=EstadoDerivacion.PENDIENTE,
         ).count()
 
+    buzon_no_leidos = 0
+    buzon_respuestas_no_leidas = 0
+    if es_admin(user):
+        # Una sola consulta, solo para el Administrador.
+        from buzon.models import Mensaje
+
+        buzon_no_leidos = Mensaje.objects.filter(
+            no_leido_admin=True
+        ).count()
+    elif recepcion or es_profesional(user):
+        # Una sola consulta, solo para Recepción/Profesional.
+        from buzon.models import Respuesta
+
+        buzon_respuestas_no_leidas = Respuesta.objects.filter(
+            mensaje__autor=user,
+            no_leida_autor=True,
+        ).count()
+
     return {
         'rol_usuario': rol_usuario(user),
         'es_admin': es_admin(user),
@@ -70,4 +90,6 @@ def roles(request):
         ),
         'solicitudes_pendientes_count': solicitudes_pendientes,
         'derivaciones_pendientes_count': derivaciones_pendientes,
+        'buzon_no_leidos_count': buzon_no_leidos,
+        'buzon_respuestas_no_leidas_count': buzon_respuestas_no_leidas,
     }

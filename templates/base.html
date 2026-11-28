@@ -1353,6 +1353,21 @@
             <span class="nav-badge" title="Derivaciones pendientes">{{ derivaciones_pendientes_count }}</span>
             {% endif %}
         </a>
+        {% if es_admin %}
+        <a href="{% url 'buzon:bandeja' %}" class="nav-item {% block nav_bandeja %}{% endblock %}">
+            <span class="nav-icon"><i class="fas fa-inbox"></i></span> Bandeja
+            {% if buzon_no_leidos_count %}
+            <span class="nav-badge" title="Mensajes sin leer">{{ buzon_no_leidos_count }}</span>
+            {% endif %}
+        </a>
+        {% else %}
+        <a href="{% url 'buzon:lista' %}" class="nav-item {% block nav_buzon %}{% endblock %}">
+            <span class="nav-icon"><i class="fas fa-inbox"></i></span> Buzón
+            {% if buzon_respuestas_no_leidas_count %}
+            <span class="nav-badge" title="Respuestas sin leer">{{ buzon_respuestas_no_leidas_count }}</span>
+            {% endif %}
+        </a>
+        {% endif %}
         {% if es_recepcion %}
         <a href="{% url 'profesionales:lista' %}" class="nav-item {% block nav_profesionales %}{% endblock %}">
             <span class="nav-icon"><i class="fas fa-user-doctor"></i></span> Profesionales
@@ -1416,7 +1431,7 @@
                 aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar"
                 title="Abrir menú">
             <i class="fas fa-bars" aria-hidden="true"></i>
-            {% if solicitudes_pendientes_count or derivaciones_pendientes_count %}
+            {% if solicitudes_pendientes_count or derivaciones_pendientes_count or buzon_no_leidos_count or buzon_respuestas_no_leidas_count %}
             <span class="menu-toggle-dot" aria-hidden="true"></span>
             <span class="visually-hidden">Hay pendientes sin revisar</span>
             {% endif %}

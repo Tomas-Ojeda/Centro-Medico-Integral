@@ -17,4 +17,5 @@ urlpatterns = [
     path('auditoria/', include('auditoria.urls', namespace='auditoria')),
     path('preferencias/', include('preferencias.urls', namespace='preferencias')),
     path('admin-tools/', include('admin_tools.urls', namespace='admin_tools')),
+    path('buzon/', include('buzon.urls', namespace='buzon')),
 ]

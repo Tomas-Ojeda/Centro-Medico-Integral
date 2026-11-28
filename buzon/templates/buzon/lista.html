@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Buzón — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_buzon %}active{% endblock %}
+{% block page_title %}Buzón{% endblock %}
+{% block page_subtitle %}Mis mensajes · Sugerencias, preguntas y problemas para administración{% endblock %}
+
+{% block header_action %}
+<a href="{% url 'buzon:crear' %}" class="btn btn-accent">
+    <i class="fas fa-plus" aria-hidden="true"></i> Nuevo mensaje
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% if mensajes %}
+<div class="cards-grid">
+    {% for mensaje in mensajes %}
+    <a href="{% url 'buzon:detalle' mensaje.pk %}"
+       class="card"
+       style="display:block;text-decoration:none;color:inherit;margin-bottom:0;">
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title" style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                {% if mensaje.categoria == 'sugerencia' %}
+                <i class="fas fa-lightbulb" aria-hidden="true"></i>
+                {% elif mensaje.categoria == 'pregunta' %}
+                <i class="fas fa-circle-question" aria-hidden="true"></i>
+                {% elif mensaje.categoria == 'problema' %}
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                {% else %}
+                <i class="fas fa-comment" aria-hidden="true"></i>
+                {% endif %}
+                <span>{{ mensaje.numero }} · {{ mensaje.get_categoria_display }}</span>
+            </span>
+            {% if mensaje.estado == 'nueva' %}
+            <span class="badge badge-pendiente">Nueva</span>
+            {% elif mensaje.estado == 'en_revision' %}
+            <span class="badge badge-confirmado">En revisión</span>
+            {% elif mensaje.estado == 'resuelta' %}
+            <span class="badge badge-realizado">Resuelta</span>
+            {% else %}
+            <span class="badge badge-ausente">Descartada</span>
+            {% endif %}
+        </div>
+
+        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:6px;display:flex;align-items:center;gap:7px;">
+            {% if mensaje.respuestas_nuevas %}
+            <span title="Tenés una respuesta nueva"
+                  style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);flex:0 0 9px;"></span>
+            {% endif %}
+            <span>{{ mensaje.asunto }}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-secondary);">
+            {{ mensaje.texto|truncatechars:160 }}
+        </div>
+
+        <div class="actions-row" style="margin-top:14px;font-size:11px;color:var(--text-secondary);">
+            <span>
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                {{ mensaje.actualizado|date:"d/m/Y H:i" }}
+            </span>
+            {% if mensaje.respuestas_nuevas %}
+            <span class="badge badge-confirmado">
+                <i class="fas fa-comment-dots" aria-hidden="true"></i>
+                Respuesta nueva
+            </span>
+            {% endif %}
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon"><i class="fas fa-inbox" aria-hidden="true"></i></div>
+        <h3>No tenés mensajes en el buzón</h3>
+        <p>Podés enviar una sugerencia, una pregunta o contarnos un problema.</p>
+        <a href="{% url 'buzon:crear' %}" class="btn btn-accent" style="margin-top:16px;">
+            <i class="fas fa-plus" aria-hidden="true"></i> Nuevo mensaje
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

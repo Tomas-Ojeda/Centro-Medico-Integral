@@ -22,6 +22,7 @@ Sistema de gestión de pacientes, historias clínicas, profesionales y turnos pa
 - **Respaldo de adjuntos** — ZIP en streaming, solo para superusuarios
 - **Validación de archivos** — extensión, tipo MIME real y tamaño máximo (10 MB)
 - **Nombres aleatorios** para archivos subidos (UUID)
+- **Buzón interno** — sugerencias y consultas del equipo con respuestas, capturas protegidas y aviso opcional por email
 
 ## Stack
 
@@ -84,6 +85,46 @@ paciente. El profesional de origen se elige en el formulario y Recepción agenda
 el turno con el profesional de destino. Los usuarios del grupo `Profesional`
 pueden ver las derivaciones que reciben o que les enviaron, pero no tienen el
 botón **Derivar paciente** ni acceso a la pantalla de creación.
+
+### Buzón interno
+
+El **Buzón** es un canal interno para que Recepción y los Profesionales envíen
+sugerencias, preguntas o problemas a la Administración. No es un canal de
+atención a pacientes.
+
+| Rol | Menú | Alcance |
+|-----|------|---------|
+| **Recepción / Profesional** | **Buzón** (`fa-inbox`) | Crear mensajes y ver solo sus propios hilos |
+| **Administrador** | **Bandeja** | Ver todos los mensajes, responder y cambiar el estado |
+
+Reglas principales:
+
+- Cada usuario ve únicamente sus propios mensajes. Abrir el hilo de otra
+  persona devuelve **404**, y un usuario sin rol recibe **403**.
+- Los estados posibles son **Nueva**, **En revisión**, **Resuelta** y
+  **Descartada**. La Administración puede cambiarlos desde la Bandeja.
+- Se pueden adjuntar hasta **5 MB** en **JPEG, PNG o WebP**. El contenido se
+  valida con Pillow (no se aceptan SVG ni archivos que solo tengan extensión de
+  imagen), se reduce el lado más largo a **1600 px** y se eliminan los
+  metadatos EXIF. El archivo se guarda con un nombre aleatorio en
+  `MEDIA_ROOT/buzon/` y solo se sirve mediante una vista autenticada para el
+  autor o la Administración.
+- El texto se escapa siempre en las plantillas. Si se detectan **7 u 8 dígitos**
+  que podrían ser un DNI, se pide una confirmación extra, pero el envío no se
+  bloquea si la persona confirma.
+- Límite de **10 mensajes nuevos por usuario por hora**, con un mensaje claro
+  al alcanzarlo.
+- Se registra en Auditoría la creación, la respuesta, el cambio de estado y la
+  eliminación, sin guardar el texto del mensaje.
+- Los contadores de no leídos aparecen en el menú: **Buzón** para el autor
+  cuando tiene respuestas sin leer y **Bandeja** para la Administración cuando
+  hay mensajes nuevos. El panel del Admin muestra además la tarjeta
+  **Buzón: N sin leer**.
+- El aviso por email es **opcional y está apagado por defecto**. Solo se envía
+  si `BUZON_EMAIL_AVISO` está definido y la configuración de correo
+  (`EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_PORT`,
+  `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`) está completa. Si el envío falla, se
+  registra en el log y la vista sigue funcionando normalmente.
 
 ## Bloqueos de acceso
 
@@ -203,6 +244,13 @@ Acceder en `http://localhost`
 | `NOTAS_VISIBLES_PARA_RECEPCION` | No | `True`/`False` (default: `True`) |
 | `PAGOS_VISIBLES_PARA_PROFESIONAL` | No | `True`/`False` (default: `False`) |
 | `PROFESIONAL_PUEDE_LLAMAR_PACIENTE` | No | `True`/`False` (default: `True`). Permite al profesional marcar que su paciente pasó a consultorio |
+| `BUZON_EMAIL_AVISO` | No | Aviso por email de mensajes nuevos del buzón. Vacío = apagado (default). Acepta una dirección o `True` para enviar a los emails de los superusuarios |
+| `EMAIL_HOST` | Solo si hay aviso | Servidor SMTP para el aviso del buzón |
+| `EMAIL_HOST_USER` | Solo si hay aviso | Usuario SMTP |
+| `EMAIL_HOST_PASSWORD` | Solo si hay aviso | Contraseña o clave de aplicación SMTP (nunca se documenta en el repositorio) |
+| `EMAIL_PORT` | No | Puerto SMTP (default: `587`) |
+| `EMAIL_USE_TLS` | No | `True`/`False` para usar TLS (default: `True`) |
+| `DEFAULT_FROM_EMAIL` | No | Remitente de los avisos (default: `webmaster@localhost`) |
 | `AXES_FAILURE_LIMIT` | No | Intentos fallidos antes de bloquear (default: `8`) |
 | `AXES_IP_HEADERS` | No | Encabezados para detectar la IP, separados por coma (default: `HTTP_X_FORWARDED_FOR,REMOTE_ADDR`) |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` | Solo Docker local | Conexión a PostgreSQL del `docker-compose.yml` |
@@ -238,7 +286,8 @@ un respaldo completo:
 1. Ingresar como **superusuario**.
 2. Abrir `/admin-tools/respaldo-adjuntos/`.
 3. Se descarga `respaldo_adjuntos_AAAAMMDD_HHMMSS.zip` con todo el contenido de
-   `MEDIA_ROOT` (la carpeta `historias_clinicas/` y lo que haya dentro).
+   `MEDIA_ROOT` (las carpetas `historias_clinicas/` y `buzon/`, y lo que haya
+   dentro).
 4. Guardar el `.zip` fuera de Render (pendrive, disco externo o nube privada).
 
 La vista arma el ZIP en un archivo temporal y lo envía en streaming, así no
@@ -266,6 +315,7 @@ centro_medico_v2/
 ├── turnos/                     # Agenda de turnos
 ├── historias/                  # Historias clínicas
 ├── auditoria/                  # Auditoría de accesos
+├── buzon/                      # Buzón interno de sugerencias y consultas
 ├── admin_tools/                # Herramientas de administración (respaldos)
 ├── docker/                     # Configuración Docker
 ├── templates/                  # Templates HTML

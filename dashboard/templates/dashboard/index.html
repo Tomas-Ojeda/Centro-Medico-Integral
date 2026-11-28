@@ -326,6 +326,15 @@
         </div>
     </div>
     {% endif %}
+    {% if es_admin %}
+    <div class="stat-card">
+        <div class="stat-icon amber"><i class="fas fa-inbox" aria-hidden="true"></i></div>
+        <div>
+            <div class="stat-value">{{ buzon_sin_leer }}</div>
+            <div class="stat-label">Buzón: {{ buzon_sin_leer }} sin leer</div>
+        </div>
+    </div>
+    {% endif %}
 </div>
 
 {% if es_recepcion %}

@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+
+{% block title %}Mensaje {{ mensaje.numero }} — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_buzon %}active{% endblock %}
+{% block page_title %}Mensaje {{ mensaje.numero }}{% endblock %}
+{% block page_subtitle %}{{ mensaje.get_categoria_display }} · {{ mensaje.asunto }}{% endblock %}
+
+{% block header_action %}
+{% if es_admin %}
+<a href="{% url 'buzon:bandeja' %}" class="btn btn-outline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a la bandeja
+</a>
+{% else %}
+<a href="{% url 'buzon:lista' %}" class="btn btn-outline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver al buzón
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div style="max-width:860px;">
+
+    <div class="card">
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title" style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                {% if mensaje.categoria == 'sugerencia' %}
+                <i class="fas fa-lightbulb" aria-hidden="true"></i>
+                {% elif mensaje.categoria == 'pregunta' %}
+                <i class="fas fa-circle-question" aria-hidden="true"></i>
+                {% elif mensaje.categoria == 'problema' %}
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                {% else %}
+                <i class="fas fa-comment" aria-hidden="true"></i>
+                {% endif %}
+                <span>{{ mensaje.numero }} · {{ mensaje.get_categoria_display }}</span>
+            </span>
+            {% if mensaje.estado == 'nueva' %}
+            <span class="badge badge-pendiente">Nueva</span>
+            {% elif mensaje.estado == 'en_revision' %}
+            <span class="badge badge-confirmado">En revisión</span>
+            {% elif mensaje.estado == 'resuelta' %}
+            <span class="badge badge-realizado">Resuelta</span>
+            {% else %}
+            <span class="badge badge-ausente">Descartada</span>
+            {% endif %}
+        </div>
+
+        <div class="info-grid" style="margin-bottom:16px;">
+            <div class="info-item">
+                <label>Autor</label>
+                <div class="value">
+                    {% if mensaje.autor %}
+                        {{ mensaje.autor.username }}
+                    {% else %}
+                        Usuario eliminado
+                    {% endif %}
+                    · {{ mensaje.rol_autor }}
+                </div>
+            </div>
+            <div class="info-item">
+                <label>Creado</label>
+                <div class="value">{{ mensaje.creado|date:"d/m/Y H:i" }}</div>
+            </div>
+            <div class="info-item">
+                <label>Última actividad</label>
+                <div class="value">{{ mensaje.actualizado|date:"d/m/Y H:i" }}</div>
+            </div>
+            <div class="info-item">
+                <label>Asunto</label>
+                <div class="value">{{ mensaje.asunto }}</div>
+            </div>
+        </div>
+
+        <div style="font-size:14px;color:var(--text-primary);padding:14px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;">
+            {{ mensaje.texto|linebreaksbr }}
+        </div>
+
+        {% if mensaje.captura %}
+        <div class="actions-row" style="margin-top:16px;">
+            <a href="{% url 'buzon:captura' mensaje.pk %}" target="_blank" rel="noopener" class="file-link">
+                <i class="fas fa-image" aria-hidden="true"></i> Ver captura adjunta
+            </a>
+            {% if es_admin %}
+            <form method="post" action="{% url 'buzon:eliminar_captura' mensaje.pk %}"
+                  onsubmit="return confirm('¿Eliminar la captura? Esta acción no se puede deshacer.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">
+                    <i class="fas fa-trash" aria-hidden="true"></i> Eliminar captura
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">
+                <i class="fas fa-comments" aria-hidden="true"></i>
+                Conversación ({{ mensaje.respuestas.all|length }})
+            </span>
+        </div>
+
+        {% if mensaje.respuestas.all %}
+        <div class="timeline">
+            {% for respuesta in mensaje.respuestas.all %}
+            <div class="timeline-item">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <div class="timeline-header">
+                        <span class="timeline-title">
+                            {% if respuesta.autor %}
+                                {{ respuesta.autor.username }}
+                            {% else %}
+                                Usuario eliminado
+                            {% endif %}
+                        </span>
+                        <span class="badge badge-ausente">{{ respuesta.rol_autor }}</span>
+                        <span class="timeline-meta" style="margin:0;">
+                            {{ respuesta.creado|date:"d/m/Y H:i" }}
+                        </span>
+                    </div>
+                    <div style="font-size:13px;color:var(--text-primary);">
+                        {{ respuesta.texto|linebreaksbr }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="font-size:13px;color:var(--text-secondary);">
+            Todavía no hay respuestas en este hilo.
+        </p>
+        {% endif %}
+    </div>
+
+    {% if puede_responder %}
+    <div class="card">
+        <div class="card-title" style="margin-bottom:14px;">
+            <i class="fas fa-reply" aria-hidden="true"></i> Responder
+        </div>
+        <form method="post" action="{% url 'buzon:responder' mensaje.pk %}">
+            {% csrf_token %}
+            <div class="form-group full">
+                <label for="{{ respuesta_form.texto.id_for_label }}">Tu respuesta</label>
+                {{ respuesta_form.texto }}
+                {{ respuesta_form.texto.errors }}
+                <span style="font-size:11px;color:var(--text-secondary);">
+                    {{ respuesta_form.texto.help_text }}
+                </span>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-accent">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Enviar respuesta
+                </button>
+            </div>
+        </form>
+    </div>
+    {% else %}
+    <div class="alert"
+         style="background:var(--bg-main);color:var(--text-secondary);border:1px solid var(--border);">
+        <i class="fas fa-circle-info" aria-hidden="true"></i>
+        El mensaje está descartado y no admite respuestas.
+    </div>
+    {% endif %}
+
+    {% if es_admin %}
+    <div class="card">
+        <div class="card-title" style="margin-bottom:14px;">
+            <i class="fas fa-sliders" aria-hidden="true"></i> Administración del mensaje
+        </div>
+
+        <form method="post" action="{% url 'buzon:estado' mensaje.pk %}" class="actions-row"
+              style="margin-bottom:16px;">
+            {% csrf_token %}
+            <label for="id_estado" style="margin:0;">Estado</label>
+            <select name="estado" id="id_estado" style="max-width:220px;">
+                {% for valor, etiqueta in estados %}
+                <option value="{{ valor }}"{% if mensaje.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Guardar estado</button>
+        </form>
+
+        <div class="actions-row">
+            <form method="post" action="{% url 'buzon:eliminar' mensaje.pk %}"
+                  onsubmit="return confirm('¿Eliminar definitivamente este mensaje y todas sus respuestas? Esta acción no se puede deshacer.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash" aria-hidden="true"></i> Eliminar mensaje
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

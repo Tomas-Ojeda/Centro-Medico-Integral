@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+
+{% block title %}Bandeja de entrada — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_bandeja %}active{% endblock %}
+{% block page_title %}Bandeja de entrada{% endblock %}
+{% block page_subtitle %}Mensajes internos de Recepción y Profesionales{% endblock %}
+
+{% block extra_css %}
+<style>
+    .buzon-item {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        margin-bottom: 0;
+    }
+    .buzon-item.buzon-unread {
+        background-color: color-mix(in srgb, var(--accent) 7%, var(--bg-card));
+        box-shadow: inset 4px 0 0 var(--accent), var(--shadow-card);
+    }
+    .buzon-item-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .buzon-unread-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--accent);
+        display: inline-block;
+        flex: 0 0 9px;
+        margin-top: 4px;
+    }
+    .buzon-meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        align-items: center;
+    }
+    @media (max-width: 900px) {
+        .buzon-item-head { flex-direction: column; align-items: flex-start; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<form method="get" class="filter-bar">
+    <select name="estado" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        {% for valor, etiqueta in estados %}
+        <option value="{{ valor }}"{% if estado_filtro == valor %} selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="categoria" aria-label="Filtrar por categoría">
+        <option value="">Todas las categorías</option>
+        {% for valor, etiqueta in categorias %}
+        <option value="{{ valor }}"{% if categoria_filtro == valor %} selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="rol" aria-label="Filtrar por rol del autor">
+        {% for valor, etiqueta in roles_filtro %}
+        <option value="{{ valor }}"{% if rol_filtro == valor %} selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+    </select>
+
+    <div class="search-bar">
+        <i class="fas fa-search search-icon" aria-hidden="true"></i>
+        <input type="text" name="q" value="{{ q }}" placeholder="Buscar por asunto o texto"
+               aria-label="Buscar por asunto o texto">
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-sm">
+        <i class="fas fa-filter" aria-hidden="true"></i> Filtrar
+    </button>
+    <a href="{% url 'buzon:bandeja' %}" class="btn btn-outline btn-sm">Limpiar</a>
+</form>
+
+<p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+    {{ total_mensajes }} mensaje{{ total_mensajes|pluralize }} ·
+    Ordenados por última actividad
+</p>
+
+{% if mensajes %}
+<div class="cards-grid">
+    {% for mensaje in mensajes %}
+    <a href="{% url 'buzon:bandeja_detalle' mensaje.pk %}"
+       class="card buzon-item{% if mensaje.no_leido_admin %} buzon-unread{% endif %}">
+        <div class="buzon-item-head">
+            <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                {% if mensaje.no_leido_admin %}
+                <span class="buzon-unread-dot" aria-label="Mensaje sin leer"></span>
+                {% endif %}
+                <div style="min-width:0;">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);">
+                        {{ mensaje.numero }} · {{ mensaje.get_categoria_display }}
+                    </div>
+                    <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-top:3px;">
+                        {{ mensaje.asunto }}
+                    </div>
+                </div>
+            </div>
+            {% if mensaje.estado == 'nueva' %}
+            <span class="badge badge-pendiente">Nueva</span>
+            {% elif mensaje.estado == 'en_revision' %}
+            <span class="badge badge-confirmado">En revisión</span>
+            {% elif mensaje.estado == 'resuelta' %}
+            <span class="badge badge-realizado">Resuelta</span>
+            {% else %}
+            <span class="badge badge-ausente">Descartada</span>
+            {% endif %}
+        </div>
+
+        <div style="font-size:13px;color:var(--text-secondary);margin-top:8px;">
+            {{ mensaje.texto|truncatechars:180 }}
+        </div>
+
+        <div class="buzon-meta">
+            <span>
+                <i class="fas fa-user" aria-hidden="true"></i>
+                {% if mensaje.autor %}{{ mensaje.autor.username }}{% else %}Usuario eliminado{% endif %}
+                · {{ mensaje.rol_autor }}
+            </span>
+            <span>
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                {{ mensaje.actualizado|date:"d/m/Y H:i" }}
+            </span>
+            <span>
+                <i class="fas fa-comments" aria-hidden="true"></i>
+                {{ mensaje.total_respuestas }} respuesta{{ mensaje.total_respuestas|pluralize }}
+            </span>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon"><i class="fas fa-inbox" aria-hidden="true"></i></div>
+        <h3>No hay mensajes con esos filtros</h3>
+        <p>Cuando Recepción o un Profesional envíe un mensaje, va a aparecer acá.</p>
+        <a href="{% url 'buzon:bandeja' %}" class="btn btn-outline" style="margin-top:16px;">
+            Limpiar filtros
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
