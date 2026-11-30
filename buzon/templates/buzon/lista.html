@@ -13,6 +13,24 @@
 
 {% block content %}
 
+{% include 'buzon/_tabs_usuario.html' with active='mensajes' %}
+
+<details class="card" style="margin-bottom:18px;">
+    <summary style="cursor:pointer;font-weight:600;color:var(--text-primary);">
+        <i class="fas fa-circle-question" aria-hidden="true"></i>
+        ¿Cómo funciona el buzón?
+    </summary>
+    <div style="margin-top:12px;font-size:13px;color:var(--text-secondary);line-height:1.65;">
+        <ol style="margin:0;padding-left:20px;">
+            <li>Entrá a <strong>Buzón</strong> y tocá <strong>Nuevo mensaje</strong>.</li>
+            <li>Elegí la categoría, escribí un asunto corto y contá lo que necesitás.</li>
+            <li>Si querés, adjuntá una captura de pantalla (JPEG, PNG o WebP, hasta 5 MB).</li>
+            <li>Administración te responde en el mismo hilo.</li>
+            <li>Cuando haya respuestas nuevas vas a ver un número en el menú.</li>
+        </ol>
+    </div>
+</details>
+
 {% if mensajes %}
 <div class="cards-grid">
     {% for mensaje in mensajes %}
@@ -55,6 +73,12 @@
         </div>
 
         <div class="actions-row" style="margin-top:14px;font-size:11px;color:var(--text-secondary);">
+            {% if mensaje.aviso_origen %}
+            <span>
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                En respuesta al aviso: {{ mensaje.aviso_origen.titulo }}
+            </span>
+            {% endif %}
             <span>
                 <i class="fas fa-clock" aria-hidden="true"></i>
                 {{ mensaje.actualizado|date:"d/m/Y H:i" }}

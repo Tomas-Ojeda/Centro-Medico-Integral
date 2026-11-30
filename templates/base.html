@@ -1364,7 +1364,7 @@
         <a href="{% url 'buzon:lista' %}" class="nav-item {% block nav_buzon %}{% endblock %}">
             <span class="nav-icon"><i class="fas fa-inbox"></i></span> Buzón
             {% if buzon_respuestas_no_leidas_count %}
-            <span class="nav-badge" title="Respuestas sin leer">{{ buzon_respuestas_no_leidas_count }}</span>
+            <span class="nav-badge" title="Mensajes y avisos sin leer">{{ buzon_respuestas_no_leidas_count }}</span>
             {% endif %}
         </a>
         {% endif %}

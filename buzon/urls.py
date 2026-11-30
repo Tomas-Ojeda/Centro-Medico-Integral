@@ -7,7 +7,38 @@ app_name = 'buzon'
 urlpatterns = [
     path('', views.BuzonListView.as_view(), name='lista'),
     path('nuevo/', views.MensajeCreateView.as_view(), name='crear'),
+    path('avisos/', views.AvisoRecibidosListView.as_view(), name='avisos'),
+    path(
+        'avisos/<int:pk>/',
+        views.AvisoRecibidoDetailView.as_view(),
+        name='aviso_detalle',
+    ),
     path('bandeja/', views.BandejaListView.as_view(), name='bandeja'),
+    path(
+        'bandeja/avisos/',
+        views.AvisoEnviadosListView.as_view(),
+        name='avisos_enviados',
+    ),
+    path(
+        'bandeja/avisos/nuevo/',
+        views.AvisoCreateView.as_view(),
+        name='aviso_crear',
+    ),
+    path(
+        'bandeja/avisos/<int:pk>/',
+        views.AvisoEnviadoDetailView.as_view(),
+        name='aviso_enviado_detalle',
+    ),
+    path(
+        'bandeja/avisos/<int:pk>/archivar/',
+        views.AvisoArchivarView.as_view(),
+        name='aviso_archivar',
+    ),
+    path(
+        'bandeja/avisos/<int:pk>/eliminar/',
+        views.AvisoDeleteView.as_view(),
+        name='aviso_eliminar',
+    ),
     path(
         'bandeja/<int:pk>/',
         views.BandejaDetailView.as_view(),

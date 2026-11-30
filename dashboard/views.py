@@ -10,10 +10,12 @@ from turnos.models import Turno, EstadoTurno, FormaPago
 from turnos.utils import rango_del_dia
 from historias.models import Consulta
 from derivaciones.models import Derivacion, EstadoDerivacion
+from buzon.avisos import avisos_visibles_para
 from buzon.models import Mensaje
 from consultorio_salto.permisos import (
     RecepcionOProfesionalMixin,
     es_admin,
+    es_profesional,
     es_recepcion,
 )
 
@@ -76,6 +78,21 @@ class DashboardView(RecepcionOProfesionalMixin, LoginRequiredMixin, TemplateView
             ).count()
         else:
             ctx['buzon_sin_leer'] = 0
+
+        # ─── Avisos sin leer (Recepción/Profesional) ─────────────
+        ctx['avisos_sin_leer'] = 0
+        ctx['aviso_sin_leer'] = None
+        if not es_admin(self.request.user) and (
+            es_recepcion(self.request.user)
+            or es_profesional(self.request.user)
+        ):
+            avisos_sin_leer = (
+                avisos_visibles_para(self.request.user)
+                .filter(leido_en__isnull=True)
+                .order_by('-aviso__creado')
+            )
+            ctx['avisos_sin_leer'] = avisos_sin_leer.count()
+            ctx['aviso_sin_leer'] = avisos_sin_leer.first()
 
         # ─── Caja del día (solo Recepción/Admin) ─────────────────
         if es_recepcion(self.request.user):

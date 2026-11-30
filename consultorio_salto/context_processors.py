@@ -36,6 +36,7 @@ def roles(request):
             'derivaciones_pendientes_count': 0,
             'buzon_no_leidos_count': 0,
             'buzon_respuestas_no_leidas_count': 0,
+            'buzon_avisos_no_leidos_count': 0,
         }
 
     recepcion = es_recepcion(user)
@@ -62,6 +63,7 @@ def roles(request):
 
     buzon_no_leidos = 0
     buzon_respuestas_no_leidas = 0
+    buzon_avisos_no_leidos = 0
     if es_admin(user):
         # Una sola consulta, solo para el Administrador.
         from buzon.models import Mensaje
@@ -70,13 +72,28 @@ def roles(request):
             no_leido_admin=True
         ).count()
     elif recepcion or es_profesional(user):
-        # Una sola consulta, solo para Recepción/Profesional.
-        from buzon.models import Respuesta
+        # Una consulta para respuestas y otra para avisos, solo para
+        # Recepción/Profesional.
+        from django.utils import timezone
 
-        buzon_respuestas_no_leidas = Respuesta.objects.filter(
+        from buzon.models import DestinatarioAviso, Respuesta
+
+        respuestas_no_leidas = Respuesta.objects.filter(
             mensaje__autor=user,
             no_leida_autor=True,
         ).count()
+        buzon_avisos_no_leidos = (
+            DestinatarioAviso.objects.filter(
+                usuario=user,
+                leido_en__isnull=True,
+                aviso__archivado=False,
+            )
+            .exclude(aviso__vence_el__lt=timezone.localdate())
+            .count()
+        )
+        buzon_respuestas_no_leidas = (
+            respuestas_no_leidas + buzon_avisos_no_leidos
+        )
 
     return {
         'rol_usuario': rol_usuario(user),
@@ -92,4 +109,5 @@ def roles(request):
         'derivaciones_pendientes_count': derivaciones_pendientes,
         'buzon_no_leidos_count': buzon_no_leidos,
         'buzon_respuestas_no_leidas_count': buzon_respuestas_no_leidas,
+        'buzon_avisos_no_leidos_count': buzon_avisos_no_leidos,
     }

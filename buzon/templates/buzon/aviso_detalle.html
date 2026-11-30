@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ aviso.titulo }} — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_buzon %}active{% endblock %}
+{% block page_title %}Aviso{% endblock %}
+{% block page_subtitle %}{{ aviso.titulo }}{% endblock %}
+
+{% block header_action %}
+<a href="{% url 'buzon:avisos' %}" class="btn btn-outline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a avisos
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% include 'buzon/_tabs_usuario.html' with active='avisos' %}
+
+<div style="max-width:860px;">
+    <div class="card"
+         {% if aviso.importancia == 'importante' %}style="border-left:4px solid var(--accent);"{% endif %}>
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title" style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                <span>{{ aviso.titulo }}</span>
+            </span>
+            {% if aviso.importancia == 'importante' %}
+            <span class="badge badge-pendiente">Importante</span>
+            {% else %}
+            <span class="badge badge-ausente">Normal</span>
+            {% endif %}
+        </div>
+
+        <div class="actions-row" style="margin-bottom:16px;font-size:12px;color:var(--text-secondary);">
+            <span>
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                {{ aviso.creado|date:"d/m/Y H:i" }}
+            </span>
+            {% if aviso.vence_el %}
+            <span>
+                <i class="fas fa-calendar-xmark" aria-hidden="true"></i>
+                Vence {{ aviso.vence_el|date:"d/m/Y" }}
+            </span>
+            {% endif %}
+            <span>
+                <i class="fas fa-user-shield" aria-hidden="true"></i>
+                Administración
+            </span>
+        </div>
+
+        <div style="font-size:14px;color:var(--text-primary);padding:16px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;">
+            {{ aviso.texto|urlize|linebreaks }}
+        </div>
+
+        {% if aviso.permite_respuesta %}
+        <div class="actions-row" style="margin-top:18px;">
+            <a href="{% url 'buzon:crear' %}?aviso={{ aviso.pk }}" class="btn btn-accent">
+                <i class="fas fa-reply" aria-hidden="true"></i> Responder al administrador
+            </a>
+        </div>
+        {% else %}
+        <div class="alert"
+             style="background:var(--bg-main);color:var(--text-secondary);border:1px solid var(--border);margin-top:18px;">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            Este aviso es solo informativo y no admite respuestas.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

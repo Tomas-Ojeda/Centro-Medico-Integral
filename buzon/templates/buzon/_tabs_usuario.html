@@ -1,0 +1,50 @@
+<style>
+    .buzon-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+    }
+    .buzon-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 9px 15px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--bg-card);
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .buzon-tab:hover { color: var(--text-primary); border-color: var(--accent); }
+    .buzon-tab.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+    .buzon-tab .nav-badge {
+        margin-left: 0;
+        background: var(--accent);
+        color: #fff;
+    }
+    .buzon-tab.active .nav-badge {
+        background: rgba(255, 255, 255, 0.24);
+        color: #fff;
+    }
+</style>
+<nav class="buzon-tabs" aria-label="Secciones del buzón">
+    <a href="{% url 'buzon:lista' %}"
+       class="buzon-tab{% if active == 'mensajes' %} active{% endif %}">
+        <i class="fas fa-comments" aria-hidden="true"></i> Mis mensajes
+    </a>
+    <a href="{% url 'buzon:avisos' %}"
+       class="buzon-tab{% if active == 'avisos' %} active{% endif %}">
+        <i class="fas fa-bullhorn" aria-hidden="true"></i> Avisos
+        {% if buzon_avisos_no_leidos_count %}
+        <span class="nav-badge">{{ buzon_avisos_no_leidos_count }}</span>
+        {% endif %}
+    </a>
+</nav>

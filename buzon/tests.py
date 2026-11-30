@@ -21,7 +21,15 @@ from consultorio_salto.context_processors import roles
 from consultorio_salto.permisos import GRUPO_PROFESIONAL, GRUPO_RECEPCION
 from profesionales.models import Profesional
 
-from .models import Estado, Mensaje, Respuesta
+from .models import (
+    Alcance,
+    Aviso,
+    DestinatarioAviso,
+    Estado,
+    Importancia,
+    Mensaje,
+    Respuesta,
+)
 
 CLAVE = 'ClaveSegura2026!'
 
@@ -107,6 +115,34 @@ class BaseBuzonTests(TestCase):
         }
         data.update(kwargs)
         return Mensaje.objects.create(**data)
+
+    def datos_aviso(self, **kwargs):
+        data = {
+            'titulo': 'Aviso de prueba',
+            'texto': 'Texto del aviso',
+            'importancia': Importancia.NORMAL,
+            'alcance': Alcance.TODOS,
+            'permite_respuesta': 'on',
+        }
+        data.update(kwargs)
+        return data
+
+    def crear_aviso(self, destinatarios=None, **kwargs):
+        data = {
+            'titulo': 'Aviso de prueba',
+            'texto': 'Texto del aviso',
+            'importancia': Importancia.NORMAL,
+            'alcance': Alcance.TODOS,
+            'creado_por': self.admin,
+        }
+        data.update(kwargs)
+        aviso = Aviso.objects.create(**data)
+        for usuario in destinatarios or []:
+            DestinatarioAviso.objects.create(
+                aviso=aviso,
+                usuario=usuario,
+            )
+        return aviso
 
     def imagen_bytes(
         self,
@@ -746,7 +782,7 @@ class PrivacidadTests(BaseBuzonTests):
             'clínicas) ni subas capturas que los muestren.',
         )
 
-    def test_posible_dni_sin_confirmacion_no_envia(self):
+    def test_texto_con_digitos_se_envia_normalmente(self):
         self.login(self.recepcion)
         response = self.client.post(
             reverse('buzon:crear'),
@@ -755,49 +791,12 @@ class PrivacidadTests(BaseBuzonTests):
             ),
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            'confirmo_sin_datos_pacientes',
-            response.context['form'].errors,
-        )
-        self.assertFalse(Mensaje.objects.exists())
-
-    def test_posible_dni_con_confirmacion_envia(self):
-        self.login(self.recepcion)
-        response = self.client.post(
-            reverse('buzon:crear'),
-            self.datos_mensaje(
-                texto='El paciente tiene DNI 12345678 y necesita un turno.',
-                confirmo_sin_datos_pacientes='on',
-            ),
-        )
-
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(Mensaje.objects.exists())
-
-    def test_texto_sin_dni_no_requiere_confirmacion(self):
-        self.login(self.recepcion)
-        response = self.client.post(
-            reverse('buzon:crear'),
-            self.datos_mensaje(texto='Tengo 123456 de saldo en la planilla.'),
+        self.assertTrue(
+            Mensaje.objects.filter(
+                texto='El paciente tiene DNI 12345678 y necesita un turno.'
+            ).exists()
         )
-
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(Mensaje.objects.exists())
-
-    def test_posible_dni_en_asunto_tambien_pide_confirmacion(self):
-        self.login(self.recepcion)
-        response = self.client.post(
-            reverse('buzon:crear'),
-            self.datos_mensaje(asunto='Consulta 87654321'),
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            'confirmo_sin_datos_pacientes',
-            response.context['form'].errors,
-        )
-        self.assertFalse(Mensaje.objects.exists())
 
 
 @override_settings(
@@ -917,3 +916,545 @@ class ModeloTests(BaseBuzonTests):
         self.assertEqual(Mensaje(pk=12).numero, '#0012')
         self.assertEqual(Mensaje(pk=12345).numero, '#12345')
         self.assertEqual(Mensaje(pk=None).numero, '#—')
+
+
+class AvisosPermisosTests(BaseBuzonTests):
+    def test_solo_admin_crea_aviso(self):
+        for usuario in (self.recepcion, self.prof_user, self.sin_rol):
+            with self.subTest(usuario=usuario.username):
+                self.login(usuario)
+                self.assertEqual(
+                    self.client.get(reverse('buzon:aviso_crear')).status_code,
+                    403,
+                )
+                self.assertEqual(
+                    self.client.post(
+                        reverse('buzon:aviso_crear'),
+                        self.datos_aviso(),
+                    ).status_code,
+                    403,
+                )
+        self.assertFalse(Aviso.objects.exists())
+
+    def test_solo_admin_ve_listado_y_detalle(self):
+        aviso = self.crear_aviso(destinatarios=[self.recepcion])
+
+        for usuario in (self.recepcion, self.prof_user, self.sin_rol):
+            with self.subTest(usuario=usuario.username):
+                self.login(usuario)
+                self.assertEqual(
+                    self.client.get(
+                        reverse('buzon:avisos_enviados')
+                    ).status_code,
+                    403,
+                )
+                self.assertEqual(
+                    self.client.get(
+                        reverse(
+                            'buzon:aviso_enviado_detalle',
+                            args=[aviso.pk],
+                        )
+                    ).status_code,
+                    403,
+                )
+
+        self.login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse('buzon:avisos_enviados')).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('buzon:aviso_enviado_detalle', args=[aviso.pk])
+            ).status_code,
+            200,
+        )
+
+    def test_solo_admin_archiva_y_elimina(self):
+        aviso = self.crear_aviso(destinatarios=[self.recepcion])
+
+        self.login(self.recepcion)
+        self.assertEqual(
+            self.client.post(
+                reverse('buzon:aviso_archivar', args=[aviso.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('buzon:aviso_eliminar', args=[aviso.pk])
+            ).status_code,
+            403,
+        )
+        aviso.refresh_from_db()
+        self.assertFalse(aviso.archivado)
+        self.assertTrue(Aviso.objects.filter(pk=aviso.pk).exists())
+
+        self.login(self.admin)
+        self.assertEqual(
+            self.client.post(
+                reverse('buzon:aviso_archivar', args=[aviso.pk])
+            ).status_code,
+            302,
+        )
+        aviso.refresh_from_db()
+        self.assertTrue(aviso.archivado)
+
+        self.assertEqual(
+            self.client.post(
+                reverse('buzon:aviso_eliminar', args=[aviso.pk])
+            ).status_code,
+            302,
+        )
+        self.assertFalse(Aviso.objects.filter(pk=aviso.pk).exists())
+
+    def test_formulario_incluye_boton_de_plantilla(self):
+        self.login(self.admin)
+        response = self.client.get(reverse('buzon:aviso_crear'))
+
+        self.assertContains(
+            response,
+            'Usar plantilla de bienvenida del buzón',
+        )
+
+    def test_auditoria_de_envio_archivado_y_eliminacion_sin_texto(self):
+        texto = 'TEXTO_SECRETO_DEL_AVISO_987'
+
+        self.login(self.admin)
+        self.client.post(
+            reverse('buzon:aviso_crear'),
+            self.datos_aviso(texto=texto),
+        )
+        aviso = Aviso.objects.get()
+
+        envio = LogAcceso.objects.get(
+            accion='crear',
+            modelo='AvisoBuzon',
+            objeto_id=aviso.pk,
+        )
+        self.assertIn('Alcance', envio.detalle)
+        self.assertIn('Destinatarios: 3', envio.detalle)
+        self.assertNotIn(texto, envio.detalle)
+
+        self.client.post(
+            reverse('buzon:aviso_archivar', args=[aviso.pk])
+        )
+        self.assertTrue(
+            LogAcceso.objects.filter(
+                accion='editar',
+                modelo='AvisoBuzon',
+                objeto_id=aviso.pk,
+                detalle__contains='archivado',
+            ).exists()
+        )
+
+        self.client.post(
+            reverse('buzon:aviso_eliminar', args=[aviso.pk])
+        )
+        self.assertTrue(
+            LogAcceso.objects.filter(
+                accion='borrar',
+                modelo='AvisoBuzon',
+                objeto_id=aviso.pk,
+            ).exists()
+        )
+
+
+class AvisosDestinatariosTests(BaseBuzonTests):
+    def enviar(self, alcance, **extra):
+        self.login(self.admin)
+        response = self.client.post(
+            reverse('buzon:aviso_crear'),
+            self.datos_aviso(alcance=alcance, **extra),
+        )
+        self.assertEqual(response.status_code, 302)
+        return Aviso.objects.latest('pk')
+
+    def usuarios_de(self, aviso):
+        return set(
+            aviso.destinatarios.values_list(
+                'usuario__username',
+                flat=True,
+            )
+        )
+
+    def test_alcance_todos_excluye_admin_inactivos_y_sin_rol(self):
+        inactivo = User.objects.create_user(
+            username='inactivo_recepcion',
+            password=CLAVE,
+            is_active=False,
+        )
+        inactivo.groups.add(self.grupo_recepcion)
+
+        aviso = self.enviar(Alcance.TODOS)
+
+        self.assertEqual(
+            self.usuarios_de(aviso),
+            {'recepcion_buzon', 'prof_buzon', 'prof_buzon_ajeno'},
+        )
+        self.assertNotIn('admin_buzon', self.usuarios_de(aviso))
+        self.assertNotIn('sin_rol_buzon', self.usuarios_de(aviso))
+        self.assertNotIn('inactivo_recepcion', self.usuarios_de(aviso))
+
+    def test_alcance_recepcion(self):
+        aviso = self.enviar(Alcance.RECEPCION)
+
+        self.assertEqual(self.usuarios_de(aviso), {'recepcion_buzon'})
+
+    def test_alcance_profesionales_excluye_quienes_son_recepcion(self):
+        dual = User.objects.create_user(
+            username='dual_buzon',
+            password=CLAVE,
+        )
+        dual.groups.add(self.grupo_recepcion, self.grupo_profesional)
+
+        aviso = self.enviar(Alcance.PROFESIONALES)
+
+        self.assertEqual(
+            self.usuarios_de(aviso),
+            {'prof_buzon', 'prof_buzon_ajeno'},
+        )
+
+    def test_alcance_personas_especificas(self):
+        aviso = self.enviar(
+            Alcance.USUARIOS,
+            personas=[self.prof_user.pk],
+        )
+
+        self.assertEqual(self.usuarios_de(aviso), {'prof_buzon'})
+
+    def test_personas_especificas_requiere_al_menos_una(self):
+        self.login(self.admin)
+        response = self.client.post(
+            reverse('buzon:aviso_crear'),
+            self.datos_aviso(alcance=Alcance.USUARIOS),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('personas', response.context['form'].errors)
+        self.assertFalse(Aviso.objects.exists())
+
+    def test_destinatarios_quedan_fijos_al_enviar(self):
+        aviso = self.enviar(Alcance.RECEPCION)
+
+        nuevo = User.objects.create_user(
+            username='nueva_recepcion',
+            password=CLAVE,
+        )
+        nuevo.groups.add(self.grupo_recepcion)
+
+        self.assertEqual(aviso.destinatarios.count(), 1)
+        self.assertFalse(
+            aviso.destinatarios.filter(usuario=nuevo).exists()
+        )
+
+
+class AvisosVisibilidadTests(BaseBuzonTests):
+    def test_usuario_ve_solo_sus_avisos(self):
+        propio = self.crear_aviso(
+            titulo='Aviso para recepción',
+            destinatarios=[self.recepcion],
+        )
+        ajeno = self.crear_aviso(
+            titulo='Aviso para profesional',
+            destinatarios=[self.prof_user],
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(reverse('buzon:avisos'))
+        self.assertContains(response, propio.titulo)
+        self.assertNotContains(response, ajeno.titulo)
+        self.assertEqual(
+            self.client.get(
+                reverse('buzon:aviso_detalle', args=[propio.pk])
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('buzon:aviso_detalle', args=[ajeno.pk])
+            ).status_code,
+            404,
+        )
+
+    def test_aviso_archivado_o_vencido_da_404(self):
+        archivado = self.crear_aviso(
+            titulo='Aviso archivado',
+            destinatarios=[self.recepcion],
+            archivado=True,
+        )
+        vencido = self.crear_aviso(
+            titulo='Aviso vencido',
+            destinatarios=[self.recepcion],
+            vence_el=timezone.localdate() - timedelta(days=1),
+        )
+
+        self.login(self.recepcion)
+        for aviso in (archivado, vencido):
+            with self.subTest(aviso=aviso.titulo):
+                self.assertEqual(
+                    self.client.get(
+                        reverse('buzon:aviso_detalle', args=[aviso.pk])
+                    ).status_code,
+                    404,
+                )
+
+        response = self.client.get(reverse('buzon:avisos'))
+        self.assertNotContains(response, archivado.titulo)
+        self.assertNotContains(response, vencido.titulo)
+
+    def test_usuario_sin_rol_recibe_403(self):
+        self.login(self.sin_rol)
+
+        self.assertEqual(
+            self.client.get(reverse('buzon:avisos')).status_code,
+            403,
+        )
+
+    def test_aviso_importante_sin_leer_aparece_primero(self):
+        self.crear_aviso(
+            titulo='Aviso normal',
+            destinatarios=[self.recepcion],
+        )
+        self.crear_aviso(
+            titulo='Aviso importante',
+            importancia=Importancia.IMPORTANTE,
+            destinatarios=[self.recepcion],
+        )
+
+        self.login(self.recepcion)
+        contenido = self.client.get(reverse('buzon:avisos')).content.decode()
+        self.assertLess(
+            contenido.index('Aviso importante'),
+            contenido.index('Aviso normal'),
+        )
+
+
+class AvisosLecturaTests(BaseBuzonTests):
+    def test_abrir_aviso_marca_leido_y_baja_contador(self):
+        aviso = self.crear_aviso(destinatarios=[self.recepcion])
+
+        self.assertEqual(
+            self.contar(self.recepcion)['buzon_avisos_no_leidos_count'],
+            1,
+        )
+        self.assertEqual(
+            self.contar(self.recepcion)[
+                'buzon_respuestas_no_leidas_count'
+            ],
+            1,
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(
+            reverse('buzon:aviso_detalle', args=[aviso.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+
+        destinatario = DestinatarioAviso.objects.get(
+            aviso=aviso,
+            usuario=self.recepcion,
+        )
+        self.assertIsNotNone(destinatario.leido_en)
+        self.assertEqual(
+            self.contar(self.recepcion)['buzon_avisos_no_leidos_count'],
+            0,
+        )
+        self.assertEqual(
+            self.contar(self.recepcion)[
+                'buzon_respuestas_no_leidas_count'
+            ],
+            0,
+        )
+        # La lectura no se audita.
+        self.assertFalse(
+            LogAcceso.objects.filter(
+                modelo='AvisoBuzon',
+                objeto_id=aviso.pk,
+            ).exists()
+        )
+
+    def test_progreso_leido_por_x_de_y_y_filtro_sin_leer(self):
+        aviso = self.crear_aviso(
+            destinatarios=[
+                self.recepcion,
+                self.prof_user,
+                self.otro_prof_user,
+            ],
+        )
+        DestinatarioAviso.objects.filter(
+            aviso=aviso,
+            usuario=self.recepcion,
+        ).update(leido_en=timezone.now())
+
+        self.login(self.admin)
+        response = self.client.get(
+            reverse('buzon:aviso_enviado_detalle', args=[aviso.pk])
+        )
+        self.assertContains(response, 'Leído por 1 de 3')
+
+        response = self.client.get(reverse('buzon:avisos_enviados'))
+        self.assertContains(response, 'Leído por 1 de 3')
+
+        response = self.client.get(
+            reverse('buzon:aviso_enviado_detalle', args=[aviso.pk]),
+            {'sin_leer': '1'},
+        )
+        self.assertNotContains(response, 'recepcion_buzon')
+        self.assertContains(response, 'prof_buzon')
+
+
+class AvisosRespuestaTests(BaseBuzonTests):
+    def test_responder_crea_mensaje_vinculado_y_llega_a_la_bandeja(self):
+        aviso = self.crear_aviso(
+            titulo='Nuevo buzón',
+            destinatarios=[self.recepcion],
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(
+            reverse('buzon:crear') + f'?aviso={aviso.pk}'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Re: Nuevo buzón')
+
+        response = self.client.post(
+            reverse('buzon:crear'),
+            self.datos_mensaje(
+                asunto='Re: Nuevo buzón',
+                texto='Mi respuesta al aviso',
+                aviso_origen=aviso.pk,
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+
+        mensaje = Mensaje.objects.get()
+        self.assertEqual(mensaje.aviso_origen, aviso)
+        self.assertEqual(mensaje.categoria, 'pregunta')
+        self.assertEqual(mensaje.autor, self.recepcion)
+
+        self.login(self.admin)
+        response = self.client.get(reverse('buzon:bandeja'))
+        self.assertContains(response, 'En respuesta al aviso: Nuevo buzón')
+
+    def test_sin_permite_respuesta_oculta_boton_y_bloquea_ruta(self):
+        aviso = self.crear_aviso(
+            destinatarios=[self.recepcion],
+            permite_respuesta=False,
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(
+            reverse('buzon:aviso_detalle', args=[aviso.pk])
+        )
+        self.assertNotContains(response, 'Responder al administrador')
+        self.assertContains(response, 'no admite respuestas')
+
+        self.assertEqual(
+            self.client.get(
+                reverse('buzon:crear') + f'?aviso={aviso.pk}'
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('buzon:crear'),
+                self.datos_mensaje(aviso_origen=aviso.pk),
+            ).status_code,
+            403,
+        )
+        self.assertFalse(Mensaje.objects.exists())
+
+    def test_usuario_ajeno_no_puede_responder(self):
+        aviso = self.crear_aviso(destinatarios=[self.recepcion])
+
+        self.login(self.prof_user)
+        self.assertEqual(
+            self.client.get(
+                reverse('buzon:crear') + f'?aviso={aviso.pk}'
+            ).status_code,
+            404,
+        )
+        self.assertFalse(Mensaje.objects.exists())
+
+
+class AvisosContadoresTests(BaseBuzonTests):
+    def test_contador_suma_respuestas_y_avisos(self):
+        mensaje = self.crear_mensaje(autor=self.recepcion)
+        Respuesta.objects.create(
+            mensaje=mensaje,
+            autor=self.admin,
+            texto='Respuesta del administrador.',
+            no_leida_autor=True,
+        )
+        self.crear_aviso(destinatarios=[self.recepcion])
+
+        ctx = self.contar(self.recepcion)
+        self.assertEqual(ctx['buzon_avisos_no_leidos_count'], 1)
+        self.assertEqual(ctx['buzon_respuestas_no_leidas_count'], 2)
+
+        ctx_admin = self.contar(self.admin)
+        self.assertEqual(ctx_admin['buzon_avisos_no_leidos_count'], 0)
+
+    def test_consultas_del_contador_no_crecen_con_los_avisos(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.crear_aviso(destinatarios=[self.recepcion])
+        request = RequestFactory().get('/')
+        request.user = self.recepcion
+
+        with CaptureQueriesContext(connection) as una:
+            roles(request)
+
+        for _ in range(5):
+            self.crear_aviso(destinatarios=[self.recepcion])
+
+        with CaptureQueriesContext(connection) as varias:
+            roles(request)
+
+        self.assertEqual(len(una), len(varias))
+
+
+class AvisosEscapadoTests(BaseBuzonTests):
+    def test_texto_del_aviso_se_escapa(self):
+        aviso = self.crear_aviso(
+            texto='<script>alert("xss")</script>',
+            destinatarios=[self.recepcion],
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(
+            reverse('buzon:aviso_detalle', args=[aviso.pk])
+        )
+
+        self.assertNotContains(response, '<script>alert')
+        self.assertContains(response, '&lt;script&gt;')
+
+
+class AvisosDashboardTests(BaseBuzonTests):
+    def test_dashboard_muestra_aviso_destacado(self):
+        aviso = self.crear_aviso(
+            titulo='Aviso importante del día',
+            destinatarios=[self.recepcion],
+        )
+
+        self.login(self.recepcion)
+        response = self.client.get(reverse('dashboard:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Tenés 1 aviso sin leer')
+        self.assertContains(response, aviso.titulo)
+        self.assertContains(
+            response,
+            reverse('buzon:aviso_detalle', args=[aviso.pk]),
+        )
+
+    def test_dashboard_no_muestra_aviso_al_admin(self):
+        self.crear_aviso(destinatarios=[self.recepcion])
+
+        self.login(self.admin)
+        response = self.client.get(reverse('dashboard:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Tenés')

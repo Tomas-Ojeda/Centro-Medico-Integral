@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Avisos — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_buzon %}active{% endblock %}
+{% block page_title %}Avisos{% endblock %}
+{% block page_subtitle %}Comunicados de Administración para el equipo{% endblock %}
+
+{% block header_action %}
+<a href="{% url 'buzon:crear' %}" class="btn btn-accent">
+    <i class="fas fa-plus" aria-hidden="true"></i> Nuevo mensaje
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% include 'buzon/_tabs_usuario.html' with active='avisos' %}
+
+{% if avisos %}
+<div class="cards-grid">
+    {% for destinatario in avisos %}
+    {% with aviso=destinatario.aviso %}
+    <a href="{% url 'buzon:aviso_detalle' aviso.pk %}"
+       class="card"
+       style="display:block;text-decoration:none;color:inherit;margin-bottom:0;{% if aviso.importancia == 'importante' and not destinatario.leido %}border-left:4px solid var(--accent);{% endif %}">
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title" style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                <span>{{ aviso.titulo }}</span>
+            </span>
+            {% if aviso.importancia == 'importante' %}
+            <span class="badge badge-pendiente">Importante</span>
+            {% else %}
+            <span class="badge badge-ausente">Normal</span>
+            {% endif %}
+        </div>
+
+        <div style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+            {{ aviso.texto|truncatechars:180 }}
+        </div>
+
+        <div class="actions-row" style="margin-top:14px;font-size:11px;color:var(--text-secondary);">
+            <span>
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                {{ aviso.creado|date:"d/m/Y H:i" }}
+            </span>
+            {% if aviso.vence_el %}
+            <span>
+                <i class="fas fa-calendar-xmark" aria-hidden="true"></i>
+                Vence {{ aviso.vence_el|date:"d/m/Y" }}
+            </span>
+            {% endif %}
+            {% if not destinatario.leido %}
+            <span class="badge badge-confirmado">Sin leer</span>
+            {% endif %}
+        </div>
+    </a>
+    {% endwith %}
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
+        <h3>No tenés avisos por ahora</h3>
+        <p>Cuando Administración envíe un comunicado, va a aparecer acá.</p>
+        <a href="{% url 'buzon:lista' %}" class="btn btn-outline" style="margin-top:16px;">
+            Ir a mis mensajes
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

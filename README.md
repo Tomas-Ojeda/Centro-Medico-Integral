@@ -23,6 +23,7 @@ Sistema de gestión de pacientes, historias clínicas, profesionales y turnos pa
 - **Validación de archivos** — extensión, tipo MIME real y tamaño máximo (10 MB)
 - **Nombres aleatorios** para archivos subidos (UUID)
 - **Buzón interno** — sugerencias y consultas del equipo con respuestas, capturas protegidas y aviso opcional por email
+- **Avisos del Administrador** — comunicados globales, por rol o por persona, con confirmación de lectura y respuestas
 
 ## Stack
 
@@ -109,22 +110,52 @@ Reglas principales:
   metadatos EXIF. El archivo se guarda con un nombre aleatorio en
   `MEDIA_ROOT/buzon/` y solo se sirve mediante una vista autenticada para el
   autor o la Administración.
-- El texto se escapa siempre en las plantillas. Si se detectan **7 u 8 dígitos**
-  que podrían ser un DNI, se pide una confirmación extra, pero el envío no se
-  bloquea si la persona confirma.
+- El texto se escapa siempre en las plantillas y se muestran los enlaces y
+  saltos de línea de forma segura (nunca con `|safe`).
 - Límite de **10 mensajes nuevos por usuario por hora**, con un mensaje claro
   al alcanzarlo.
 - Se registra en Auditoría la creación, la respuesta, el cambio de estado y la
   eliminación, sin guardar el texto del mensaje.
-- Los contadores de no leídos aparecen en el menú: **Buzón** para el autor
-  cuando tiene respuestas sin leer y **Bandeja** para la Administración cuando
-  hay mensajes nuevos. El panel del Admin muestra además la tarjeta
-  **Buzón: N sin leer**.
+- Los contadores de no leídos aparecen en el menú: **Buzón** para Recepción y
+  Profesionales (suma respuestas sin leer y avisos sin leer) y **Bandeja** para
+  la Administración cuando hay mensajes nuevos. El panel del Admin muestra
+  además la tarjeta **Buzón: N sin leer**.
 - El aviso por email es **opcional y está apagado por defecto**. Solo se envía
   si `BUZON_EMAIL_AVISO` está definido y la configuración de correo
   (`EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_PORT`,
   `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`) está completa. Si el envío falla, se
   registra en el log y la vista sigue funcionando normalmente.
+
+### Avisos del Administrador
+
+La Administración puede enviar **avisos internos** a todo el equipo, a un rol o
+a personas específicas desde **Bandeja → Avisos enviados → Nuevo aviso**. Los
+destinatarios se fijan al enviar: si después se crea un usuario nuevo, no
+recibe los avisos anteriores.
+
+- **Alcances**: todos (Recepción y Profesionales), solo Recepción, solo
+  Profesionales o personas específicas (selector con búsqueda que muestra
+  usuario, rol y profesional vinculado). Se excluyen usuarios inactivos, sin
+  rol y al propio Administrador.
+- Cada aviso tiene título, texto, importancia (**Normal** o **Importante**),
+  permiso de respuesta y vencimiento opcional. El botón **Usar plantilla de
+  bienvenida del buzón** precarga un texto editable.
+- Recepción y Profesionales ven **Buzón → Avisos**, con los avisos importantes
+  sin leer primero y resaltados. Al abrirlo se registra la lectura. Solo se ven
+  los avisos propios, no archivados y no vencidos; cualquier otro devuelve
+  **404**.
+- Si el aviso permite respuestas, el botón **Responder al administrador** abre
+  el formulario normal de mensaje con categoría **Pregunta**, asunto
+  `Re: <título>` y el aviso de origen vinculado. La Bandeja muestra
+  **En respuesta al aviso: <título>**.
+- **Avisos enviados** muestra el progreso **Leído por X de Y**, el detalle por
+  destinatario con hora de lectura, un filtro **Sin leer**, y permite
+  **Archivar** (deja de verse para los usuarios) o **Eliminar** con
+  confirmación. Los avisos no se editan una vez enviados.
+- Se audita el envío (alcance y cantidad de destinatarios, sin el texto
+  completo), el archivado y la eliminación. La lectura no se audita.
+- El Dashboard muestra un aviso destacado **Tenés N avisos sin leer** con el
+  título del último, solo para Recepción y Profesionales.
 
 ## Bloqueos de acceso
 

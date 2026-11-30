@@ -3,7 +3,7 @@
 {% block title %}Nuevo mensaje — {{ NOMBRE_CENTRO }}{% endblock %}
 {% block nav_buzon %}active{% endblock %}
 {% block page_title %}Nuevo mensaje{% endblock %}
-{% block page_subtitle %}Buzón interno para administración{% endblock %}
+{% block page_subtitle %}{% if aviso_origen %}Responder al aviso: {{ aviso_origen.titulo }}{% else %}Buzón interno para administración{% endif %}{% endblock %}
 
 {% block header_action %}
 <a href="{% url 'buzon:lista' %}" class="btn btn-outline">
@@ -23,6 +23,14 @@
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.non_field_errors }}
+            {% if aviso_origen %}
+            <input type="hidden" name="aviso_origen" value="{{ aviso_origen.pk }}">
+            <div class="alert"
+                 style="background:var(--tile-bg);color:var(--text-primary);border:1px solid var(--border);align-items:flex-start;">
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                <span>En respuesta al aviso: <strong>{{ aviso_origen.titulo }}</strong></span>
+            </div>
+            {% endif %}
 
             <div class="form-grid">
                 <div class="form-group full">
@@ -52,18 +60,6 @@
                     {{ form.captura.errors }}
                     <span style="font-size:11px;color:var(--text-secondary);">
                         {{ form.captura.help_text }}
-                    </span>
-                </div>
-
-                <div class="form-group full">
-                    <label for="{{ form.confirmo_sin_datos_pacientes.id_for_label }}"
-                           style="text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text-primary);display:flex;align-items:flex-start;gap:8px;">
-                        {{ form.confirmo_sin_datos_pacientes }}
-                        <span>{{ form.confirmo_sin_datos_pacientes.label }}</span>
-                    </label>
-                    {{ form.confirmo_sin_datos_pacientes.errors }}
-                    <span style="font-size:11px;color:var(--text-secondary);">
-                        Solo se pide si el texto contiene una secuencia de 7 u 8 dígitos.
                     </span>
                 </div>
             </div>

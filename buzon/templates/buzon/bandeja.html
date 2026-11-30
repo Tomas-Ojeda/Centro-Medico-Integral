@@ -5,6 +5,12 @@
 {% block page_title %}Bandeja de entrada{% endblock %}
 {% block page_subtitle %}Mensajes internos de Recepción y Profesionales{% endblock %}
 
+{% block header_action %}
+<a href="{% url 'buzon:aviso_crear' %}" class="btn btn-accent">
+    <i class="fas fa-bullhorn" aria-hidden="true"></i> Nuevo aviso
+</a>
+{% endblock %}
+
 {% block extra_css %}
 <style>
     .buzon-item {
@@ -49,6 +55,8 @@
 {% endblock %}
 
 {% block content %}
+
+{% include 'buzon/_tabs_admin.html' with active='bandeja' %}
 
 <form method="get" class="filter-bar">
     <select name="estado" aria-label="Filtrar por estado">
@@ -128,6 +136,12 @@
                 {% if mensaje.autor %}{{ mensaje.autor.username }}{% else %}Usuario eliminado{% endif %}
                 · {{ mensaje.rol_autor }}
             </span>
+            {% if mensaje.aviso_origen %}
+            <span>
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                En respuesta al aviso: {{ mensaje.aviso_origen.titulo }}
+            </span>
+            {% endif %}
             <span>
                 <i class="fas fa-clock" aria-hidden="true"></i>
                 {{ mensaje.actualizado|date:"d/m/Y H:i" }}

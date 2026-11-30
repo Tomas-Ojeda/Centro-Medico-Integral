@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ aviso.titulo }} — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_bandeja %}active{% endblock %}
+{% block page_title %}Aviso enviado{% endblock %}
+{% block page_subtitle %}{{ aviso.titulo }}{% endblock %}
+
+{% block header_action %}
+<a href="{% url 'buzon:avisos_enviados' %}" class="btn btn-outline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a avisos
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% include 'buzon/_tabs_admin.html' with active='avisos' %}
+
+<div style="max-width:960px;">
+    <div class="card">
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title" style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                <i class="fas fa-bullhorn" aria-hidden="true"></i>
+                <span>{{ aviso.titulo }}</span>
+            </span>
+            <div class="actions-row">
+                {% if aviso.importancia == 'importante' %}
+                <span class="badge badge-pendiente">Importante</span>
+                {% else %}
+                <span class="badge badge-ausente">Normal</span>
+                {% endif %}
+                {% if aviso.archivado %}
+                <span class="badge badge-ausente">Archivado</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="actions-row" style="margin-bottom:16px;font-size:12px;color:var(--text-secondary);">
+            <span>
+                <i class="fas fa-users" aria-hidden="true"></i>
+                {{ aviso.get_alcance_display }}
+            </span>
+            <span>
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                {{ aviso.creado|date:"d/m/Y H:i" }}
+            </span>
+            {% if aviso.vence_el %}
+            <span>
+                <i class="fas fa-calendar-xmark" aria-hidden="true"></i>
+                Vence {{ aviso.vence_el|date:"d/m/Y" }}
+            </span>
+            {% endif %}
+            <span>
+                <i class="fas fa-comment-dots" aria-hidden="true"></i>
+                {% if aviso.permite_respuesta %}Permite respuestas{% else %}Solo informativo{% endif %}
+            </span>
+        </div>
+
+        <div style="font-size:14px;color:var(--text-primary);padding:16px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;">
+            {{ aviso.texto|urlize|linebreaks }}
+        </div>
+
+        <div class="actions-row" style="margin-top:18px;">
+            {% if not aviso.archivado %}
+            <form method="post" action="{% url 'buzon:aviso_archivar' aviso.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline btn-sm">
+                    <i class="fas fa-box-archive" aria-hidden="true"></i> Archivar
+                </button>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'buzon:aviso_eliminar' aviso.pk %}"
+                  onsubmit="return confirm('¿Eliminar definitivamente este aviso? Esta acción no se puede deshacer.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">
+                    <i class="fas fa-trash" aria-hidden="true"></i> Eliminar
+                </button>
+            </form>
+        </div>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">
+            Los avisos no se editan una vez enviados. Archivar deja de mostrarlo
+            en el Buzón de los usuarios.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header" style="align-items:flex-start;">
+            <span class="card-title">
+                <i class="fas fa-users" aria-hidden="true"></i>
+                Destinatarios ({{ aviso.total_destinatarios }})
+            </span>
+            <span class="badge badge-confirmado">
+                Leído por {{ aviso.total_leidos }} de {{ aviso.total_destinatarios }}
+            </span>
+        </div>
+
+        <div class="actions-row" style="margin-bottom:14px;">
+            <a href="{% url 'buzon:aviso_enviado_detalle' aviso.pk %}"
+               class="btn btn-sm {% if not sin_leer %}btn-primary{% else %}btn-outline{% endif %}">
+                Todos
+            </a>
+            <a href="{% url 'buzon:aviso_enviado_detalle' aviso.pk %}?sin_leer=1"
+               class="btn btn-sm {% if sin_leer %}btn-primary{% else %}btn-outline{% endif %}">
+                Sin leer
+            </a>
+        </div>
+
+        {% if destinatarios %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Leído</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in destinatarios %}
+                    {% with destinatario=item.destinatario %}
+                    <tr>
+                        <td>
+                            {% if destinatario.usuario.get_full_name %}
+                                {{ destinatario.usuario.get_full_name }}
+                            {% else %}
+                                {{ destinatario.usuario.username }}
+                            {% endif %}
+                        </td>
+                        <td>{{ item.rol }}</td>
+                        <td>
+                            {% if destinatario.leido %}
+                            <span class="badge badge-realizado">Leído</span>
+                            {% else %}
+                            <span class="badge badge-pendiente">Sin leer</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if destinatario.leido_en %}
+                                {{ destinatario.leido_en|date:"d/m/Y H:i" }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="font-size:13px;color:var(--text-secondary);">
+            No hay destinatarios para este filtro.
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

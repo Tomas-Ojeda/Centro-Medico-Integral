@@ -45,6 +45,14 @@
             {% endif %}
         </div>
 
+        {% if mensaje.aviso_origen %}
+        <div class="alert"
+             style="background:var(--tile-bg);color:var(--text-primary);border:1px solid var(--border);align-items:flex-start;margin-bottom:16px;">
+            <i class="fas fa-bullhorn" aria-hidden="true"></i>
+            <span>En respuesta al aviso: <strong>{{ mensaje.aviso_origen.titulo }}</strong></span>
+        </div>
+        {% endif %}
+
         <div class="info-grid" style="margin-bottom:16px;">
             <div class="info-item">
                 <label>Autor</label>

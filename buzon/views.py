@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,9 +21,25 @@ from consultorio_salto.permisos import (
     es_admin,
 )
 
-from .forms import AVISO_PRIVACIDAD, MensajeForm, RespuestaForm
+from .avisos import (
+    PLANTILLA_BIENVENIDA_TEXTO,
+    PLANTILLA_BIENVENIDA_TITULO,
+    avisos_visibles_para,
+    destinatarios_para_alcance,
+    rol_mostrado,
+    usuarios_elegibles,
+)
+from .forms import AVISO_PRIVACIDAD, AvisoForm, MensajeForm, RespuestaForm
 from .imaging import content_type_captura
-from .models import Categoria, Estado, Mensaje, Respuesta
+from .models import (
+    Aviso,
+    Categoria,
+    DestinatarioAviso,
+    Estado,
+    Importancia,
+    Mensaje,
+    Respuesta,
+)
 from .notifications import notificar_nuevo_mensaje
 
 LIMITE_MENSAJES_POR_HORA = 10
@@ -58,6 +74,7 @@ class BuzonListView(RecepcionOProfesionalMixin, LoginRequiredMixin, ListView):
     def get_queryset(self):
         return (
             Mensaje.objects.filter(autor=self.request.user)
+            .select_related('aviso_origen')
             .annotate(
                 respuestas_nuevas=Count(
                     'respuestas',
@@ -85,11 +102,12 @@ class MensajeCreateView(
             return redirect('buzon:bandeja')
         return super().dispatch(request, *args, **kwargs)
 
-    def _contexto(self, form):
+    def _contexto(self, form, aviso=None):
         return {
             'form': form,
             'aviso_privacidad': AVISO_PRIVACIDAD,
             'limite_mensajes': LIMITE_MENSAJES_POR_HORA,
+            'aviso_origen': aviso,
         }
 
     def _limite_alcanzado(self, request):
@@ -99,14 +117,43 @@ class MensajeCreateView(
             creado__gte=desde,
         ).count() >= LIMITE_MENSAJES_POR_HORA
 
+    def _aviso_para_responder(self, request, aviso_id):
+        try:
+            aviso_id = int(aviso_id)
+        except (TypeError, ValueError):
+            raise Http404('El aviso no existe.')
+
+        destinatario = avisos_visibles_para(request.user).filter(
+            aviso_id=aviso_id,
+        ).first()
+        if destinatario is None:
+            raise Http404('El aviso no existe o no está disponible.')
+        if not destinatario.aviso.permite_respuesta:
+            raise PermissionDenied('Este aviso no admite respuestas.')
+        return destinatario.aviso
+
     def get(self, request):
+        aviso = None
+        initial = {}
+        aviso_id = request.GET.get('aviso')
+        if aviso_id:
+            aviso = self._aviso_para_responder(request, aviso_id)
+            initial = {
+                'categoria': Categoria.PREGUNTA,
+                'asunto': f'Re: {aviso.titulo}'[:120],
+            }
         return render(
             request,
             self.template_name,
-            self._contexto(MensajeForm()),
+            self._contexto(MensajeForm(initial=initial), aviso),
         )
 
     def post(self, request):
+        aviso = None
+        aviso_id = request.POST.get('aviso_origen')
+        if aviso_id:
+            aviso = self._aviso_para_responder(request, aviso_id)
+
         form = MensajeForm(request.POST, request.FILES)
 
         if self._limite_alcanzado(request):
@@ -118,14 +165,14 @@ class MensajeCreateView(
             return render(
                 request,
                 self.template_name,
-                self._contexto(form),
+                self._contexto(form, aviso),
             )
 
         if not form.is_valid():
             return render(
                 request,
                 self.template_name,
-                self._contexto(form),
+                self._contexto(form, aviso),
             )
 
         with transaction.atomic():
@@ -133,6 +180,9 @@ class MensajeCreateView(
             mensaje.autor = request.user
             mensaje.estado = Estado.NUEVA
             mensaje.no_leido_admin = True
+            if aviso is not None:
+                mensaje.aviso_origen = aviso
+                mensaje.categoria = Categoria.PREGUNTA
             mensaje.save()
             self.registrar_acceso(
                 request,
@@ -168,7 +218,10 @@ class MensajeDetailView(
     modelo = 'MensajeBuzon'
 
     def get_queryset(self):
-        qs = Mensaje.objects.select_related('autor').prefetch_related(
+        qs = Mensaje.objects.select_related(
+            'autor',
+            'aviso_origen',
+        ).prefetch_related(
             'autor__groups',
             'respuestas__autor',
             'respuestas__autor__groups',
@@ -230,7 +283,7 @@ class RespuestaCreateView(
     modelo = 'RespuestaBuzon'
 
     def _get_mensaje(self, request):
-        qs = Mensaje.objects.select_related('autor')
+        qs = Mensaje.objects.select_related('autor', 'aviso_origen')
         if not es_admin(request.user):
             qs = qs.filter(autor=request.user)
         return get_object_or_404(qs, pk=self.kwargs['pk'])
@@ -293,7 +346,7 @@ class BandejaListView(SoloAdminBuzonMixin, ListView):
 
     def get_queryset(self):
         qs = (
-            Mensaje.objects.select_related('autor')
+            Mensaje.objects.select_related('autor', 'aviso_origen')
             .prefetch_related('autor__groups')
             .annotate(total_respuestas=Count('respuestas', distinct=True))
             .order_by('-actualizado')
@@ -337,7 +390,9 @@ class BandejaListView(SoloAdminBuzonMixin, ListView):
         q = self.request.GET.get('q', '').strip()
         if q:
             qs = qs.filter(
-                Q(asunto__icontains=q) | Q(texto__icontains=q)
+                Q(asunto__icontains=q)
+                | Q(texto__icontains=q)
+                | Q(aviso_origen__titulo__icontains=q)
             )
 
         return qs.distinct()
@@ -493,3 +548,305 @@ class CapturaView(
         response['X-Content-Type-Options'] = 'nosniff'
         response['Cache-Control'] = 'private, no-store'
         return response
+
+
+# ─── Avisos del Administrador ─────────────────────────────────────
+
+
+class AvisoEnviadosListView(SoloAdminBuzonMixin, ListView):
+    """Listado de avisos enviados. Solo Administrador."""
+
+    model = Aviso
+    template_name = 'buzon/avisos_enviados.html'
+    context_object_name = 'avisos'
+
+    def get_queryset(self):
+        return (
+            Aviso.objects.select_related('creado_por')
+            .annotate(
+                total_destinatarios=Count('destinatarios', distinct=True),
+                total_leidos=Count(
+                    'destinatarios',
+                    filter=Q(destinatarios__leido_en__isnull=False),
+                    distinct=True,
+                ),
+            )
+            .order_by('-creado')
+        )
+
+
+class AvisoCreateView(SoloAdminBuzonMixin, AuditoriaMixin, View):
+    """Crea y envía un aviso a los destinatarios calculados."""
+
+    template_name = 'buzon/aviso_formulario.html'
+    accion = 'crear'
+    modelo = 'AvisoBuzon'
+
+    def _usuarios(self, request):
+        return usuarios_elegibles().exclude(pk=request.user.pk)
+
+    def _contexto(self, form, usuarios):
+        personas = [
+            {
+                'usuario': usuario,
+                'nombre': usuario.get_full_name().strip() or usuario.username,
+                'rol': rol_mostrado(usuario),
+                'profesional': getattr(usuario, 'profesional', None),
+            }
+            for usuario in usuarios
+        ]
+        totales = {
+            'todos': len(personas),
+            'recepcion': sum(
+                1 for persona in personas
+                if persona['rol'] == 'Recepción'
+            ),
+            'profesionales': sum(
+                1 for persona in personas
+                if persona['rol'] == 'Profesional'
+            ),
+        }
+        seleccionadas = set()
+        if form.is_bound:
+            seleccionadas = {
+                int(valor)
+                for valor in form.data.getlist('personas')
+                if str(valor).isdigit()
+            }
+        return {
+            'form': form,
+            'personas': personas,
+            'personas_seleccionadas': seleccionadas,
+            'totales_destinatarios': totales,
+            'plantilla_titulo': PLANTILLA_BIENVENIDA_TITULO,
+            'plantilla_texto': PLANTILLA_BIENVENIDA_TEXTO,
+        }
+
+    def get(self, request):
+        usuarios = self._usuarios(request)
+        form = AvisoForm(usuarios=usuarios)
+        return render(
+            request,
+            self.template_name,
+            self._contexto(form, usuarios),
+        )
+
+    def post(self, request):
+        usuarios = self._usuarios(request)
+        form = AvisoForm(request.POST, usuarios=usuarios)
+        if not form.is_valid():
+            return render(
+                request,
+                self.template_name,
+                self._contexto(form, usuarios),
+            )
+
+        alcance = form.cleaned_data['alcance']
+        personas = form.cleaned_data.get('personas')
+        destinatarios = destinatarios_para_alcance(
+            alcance,
+            personas=personas,
+            excluir=request.user,
+        )
+
+        if not destinatarios:
+            form.add_error(
+                None,
+                'No hay destinatarios disponibles para ese alcance.',
+            )
+            return render(
+                request,
+                self.template_name,
+                self._contexto(form, usuarios),
+            )
+
+        with transaction.atomic():
+            aviso = form.save(commit=False)
+            aviso.creado_por = request.user
+            aviso.save()
+            DestinatarioAviso.objects.bulk_create([
+                DestinatarioAviso(aviso=aviso, usuario=usuario)
+                for usuario in destinatarios
+            ])
+            self.registrar_acceso(
+                request,
+                aviso,
+                accion='crear',
+                detalle=(
+                    f'Aviso "{aviso.titulo}" enviado. '
+                    f'Alcance: {aviso.get_alcance_display()}. '
+                    f'Destinatarios: {len(destinatarios)}.'
+                ),
+            )
+
+        messages.success(
+            request,
+            f'Aviso enviado a {len(destinatarios)} '
+            f'persona{"s" if len(destinatarios) != 1 else ""}.',
+        )
+        return redirect('buzon:aviso_enviado_detalle', pk=aviso.pk)
+
+
+class AvisoEnviadoDetailView(SoloAdminBuzonMixin, DetailView):
+    """Detalle de un aviso enviado y estado de lectura. Solo Administrador."""
+
+    model = Aviso
+    template_name = 'buzon/aviso_enviado_detalle.html'
+    context_object_name = 'aviso'
+
+    def get_queryset(self):
+        return Aviso.objects.select_related('creado_por').annotate(
+            total_destinatarios=Count('destinatarios', distinct=True),
+            total_leidos=Count(
+                'destinatarios',
+                filter=Q(destinatarios__leido_en__isnull=False),
+                distinct=True,
+            ),
+        )
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        destinatarios_qs = (
+            self.object.destinatarios.select_related('usuario')
+            .prefetch_related('usuario__groups')
+            .order_by('usuario__username')
+        )
+        sin_leer = self.request.GET.get('sin_leer') == '1'
+        if sin_leer:
+            destinatarios_qs = destinatarios_qs.filter(
+                leido_en__isnull=True
+            )
+        ctx['destinatarios'] = [
+            {
+                'destinatario': destinatario,
+                'rol': rol_mostrado(destinatario.usuario),
+            }
+            for destinatario in destinatarios_qs
+        ]
+        ctx['sin_leer'] = sin_leer
+        return ctx
+
+
+class AvisoArchivarView(SoloAdminBuzonMixin, AuditoriaMixin, View):
+    """Archiva un aviso para que deje de verse en el Buzón."""
+
+    accion = 'editar'
+    modelo = 'AvisoBuzon'
+
+    def post(self, request, pk):
+        aviso = get_object_or_404(Aviso, pk=pk)
+        if not aviso.archivado:
+            with transaction.atomic():
+                aviso.archivado = True
+                aviso.save(update_fields=['archivado'])
+                self.registrar_acceso(
+                    request,
+                    aviso,
+                    accion='editar',
+                    detalle=f'Aviso "{aviso.titulo}" archivado.',
+                )
+            messages.success(
+                request,
+                'Aviso archivado. Los usuarios ya no lo verán.',
+            )
+        else:
+            messages.info(request, 'El aviso ya estaba archivado.')
+        return redirect('buzon:aviso_enviado_detalle', pk=aviso.pk)
+
+
+class AvisoDeleteView(SoloAdminBuzonMixin, AuditoriaMixin, View):
+    """Elimina un aviso enviado. Solo Administrador."""
+
+    accion = 'borrar'
+    modelo = 'AvisoBuzon'
+
+    def post(self, request, pk):
+        aviso = get_object_or_404(Aviso, pk=pk)
+        titulo = aviso.titulo
+
+        with transaction.atomic():
+            self.registrar_acceso(
+                request,
+                aviso,
+                accion='borrar',
+                detalle=f'Aviso "{titulo}" eliminado.',
+            )
+            aviso.delete()
+
+        messages.success(request, 'Aviso eliminado.')
+        return redirect('buzon:avisos_enviados')
+
+
+class AvisoRecibidosListView(
+    RecepcionOProfesionalMixin,
+    LoginRequiredMixin,
+    ListView,
+):
+    """Avisos recibidos por Recepción o un Profesional."""
+
+    model = DestinatarioAviso
+    template_name = 'buzon/avisos.html'
+    context_object_name = 'avisos'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and es_admin(request.user):
+            return redirect('buzon:avisos_enviados')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self):
+        return (
+            avisos_visibles_para(self.request.user)
+            .annotate(
+                prioridad=Case(
+                    When(
+                        aviso__importancia=Importancia.IMPORTANTE,
+                        leido_en__isnull=True,
+                        then=Value(0),
+                    ),
+                    When(leido_en__isnull=True, then=Value(1)),
+                    default=Value(2),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by('prioridad', '-aviso__creado')
+        )
+
+
+class AvisoRecibidoDetailView(
+    RecepcionOProfesionalMixin,
+    LoginRequiredMixin,
+    DetailView,
+):
+    """Detalle de un aviso recibido. Marca la lectura al abrirlo."""
+
+    model = DestinatarioAviso
+    template_name = 'buzon/aviso_detalle.html'
+    context_object_name = 'destinatario'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and es_admin(request.user):
+            return redirect(
+                'buzon:aviso_enviado_detalle',
+                pk=kwargs['pk'],
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_object(self, queryset=None):
+        destinatario = get_object_or_404(
+            avisos_visibles_para(self.request.user).filter(
+                aviso_id=self.kwargs['pk'],
+            )
+        )
+        if destinatario.leido_en is None:
+            ahora = timezone.now()
+            DestinatarioAviso.objects.filter(
+                pk=destinatario.pk,
+                leido_en__isnull=True,
+            ).update(leido_en=ahora)
+            destinatario.leido_en = ahora
+        return destinatario
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['aviso'] = self.object.aviso
+        return ctx

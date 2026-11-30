@@ -1,12 +1,9 @@
-import re
-
 from django import forms
+from django.contrib.auth import get_user_model
 
+from .avisos import rol_mostrado
 from .imaging import validar_captura
-from .models import Mensaje, Respuesta
-
-# Secuencia de 7 u 8 dígitos que podría ser un DNI.
-POSIBLE_DNI_RE = re.compile(r'(?<!\d)\d{7,8}(?!\d)')
+from .models import Alcance, Aviso, Mensaje, Respuesta
 
 AVISO_PRIVACIDAD = (
     'No escribas datos de pacientes (nombres, DNI, historias clínicas) '
@@ -14,14 +11,20 @@ AVISO_PRIVACIDAD = (
 )
 
 
+class PersonaMultipleChoiceField(forms.ModelMultipleChoiceField):
+    """Selector de personas con usuario, rol y profesional vinculado."""
+
+    def label_from_instance(self, obj):
+        nombre = obj.get_full_name().strip() or obj.username
+        partes = [f'{nombre} ({obj.username})', rol_mostrado(obj)]
+        profesional = getattr(obj, 'profesional', None)
+        if profesional:
+            partes.append(profesional.nombre_completo)
+        return ' — '.join(partes)
+
+
 class MensajeForm(forms.ModelForm):
     """Formulario para crear un mensaje del buzón."""
-
-    confirmo_sin_datos_pacientes = forms.BooleanField(
-        required=False,
-        label='Confirmo que no incluye datos de pacientes',
-        widget=forms.CheckboxInput(),
-    )
 
     class Meta:
         model = Mensaje
@@ -54,18 +57,76 @@ class MensajeForm(forms.ModelForm):
         )
         self.fields['texto'].help_text = 'Máximo 4000 caracteres.'
 
+
+class AvisoForm(forms.ModelForm):
+    """Formulario de Administración para enviar un aviso."""
+
+    personas = PersonaMultipleChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        label='Personas específicas',
+        widget=forms.CheckboxSelectMultiple,
+    )
+    field_order = [
+        'titulo',
+        'texto',
+        'importancia',
+        'permite_respuesta',
+        'vence_el',
+        'alcance',
+        'personas',
+    ]
+
+    class Meta:
+        model = Aviso
+        fields = [
+            'titulo',
+            'texto',
+            'importancia',
+            'permite_respuesta',
+            'vence_el',
+            'alcance',
+        ]
+        widgets = {
+            'titulo': forms.TextInput(
+                attrs={
+                    'maxlength': 120,
+                    'placeholder': 'Ej.: Nuevo: Buzón de sugerencias',
+                }
+            ),
+            'texto': forms.Textarea(
+                attrs={
+                    'rows': 10,
+                    'maxlength': 4000,
+                    'placeholder': (
+                        'Escribí el aviso. Podés usar saltos de línea.'
+                    ),
+                }
+            ),
+            'vence_el': forms.DateInput(attrs={'type': 'date'}),
+        }
+
+    def __init__(self, *args, usuarios=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if usuarios is not None:
+            self.fields['personas'].queryset = usuarios
+        self.fields['texto'].help_text = 'Máximo 4000 caracteres.'
+        self.fields['vence_el'].help_text = (
+            'Opcional. Después de esa fecha el aviso deja de mostrarse.'
+        )
+        self.fields['alcance'].help_text = (
+            'El alcance es informativo; los destinatarios se fijan al enviar.'
+        )
+
     def clean(self):
         data = super().clean()
-        asunto = data.get('asunto') or ''
-        texto = data.get('texto') or ''
         if (
-            POSIBLE_DNI_RE.search(f'{asunto}\n{texto}')
-            and not data.get('confirmo_sin_datos_pacientes')
+            data.get('alcance') == Alcance.USUARIOS
+            and not data.get('personas')
         ):
             self.add_error(
-                'confirmo_sin_datos_pacientes',
-                'El texto parece incluir un DNI. Marcá la confirmación para '
-                'continuar, o quitá los datos de pacientes.',
+                'personas',
+                'Elegí al menos una persona para enviar el aviso.',
             )
         return data
 

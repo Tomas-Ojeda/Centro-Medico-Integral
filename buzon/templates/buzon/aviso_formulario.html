@@ -1,0 +1,241 @@
+{% extends 'base.html' %}
+
+{% block title %}Nuevo aviso — {{ NOMBRE_CENTRO }}{% endblock %}
+{% block nav_bandeja %}active{% endblock %}
+{% block page_title %}Nuevo aviso{% endblock %}
+{% block page_subtitle %}Comunicado para Recepción, Profesionales o personas específicas{% endblock %}
+
+{% block header_action %}
+<a href="{% url 'buzon:avisos_enviados' %}" class="btn btn-outline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a avisos
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% include 'buzon/_tabs_admin.html' with active='avisos' %}
+
+<style>
+    .personas-lista {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+        gap: 8px;
+        max-height: 340px;
+        overflow-y: auto;
+        padding: 6px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-main);
+    }
+    .persona-opcion {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 9px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-card);
+        font-size: 13px;
+        cursor: pointer;
+    }
+    .persona-opcion input { flex: 0 0 auto; margin-top: 2px; }
+    .persona-opcion span { min-width: 0; overflow-wrap: anywhere; }
+    .persona-opcion .persona-rol {
+        color: var(--text-secondary);
+        font-size: 12px;
+    }
+</style>
+
+<div style="max-width:860px;">
+    <div class="card">
+        <div class="actions-row" style="margin-bottom:16px;">
+            <button type="button" id="usar-plantilla" class="btn btn-outline btn-sm">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                Usar plantilla de bienvenida del buzón
+            </button>
+        </div>
+
+        <form method="post" id="aviso-form">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label for="{{ form.titulo.id_for_label }}">{{ form.titulo.label }}</label>
+                    {{ form.titulo }}
+                    {{ form.titulo.errors }}
+                </div>
+
+                <div class="form-group full">
+                    <label for="{{ form.texto.id_for_label }}">{{ form.texto.label }}</label>
+                    {{ form.texto }}
+                    {{ form.texto.errors }}
+                    <span style="font-size:11px;color:var(--text-secondary);">
+                        {{ form.texto.help_text }}
+                    </span>
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.importancia.id_for_label }}">{{ form.importancia.label }}</label>
+                    {{ form.importancia }}
+                    {{ form.importancia.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.vence_el.id_for_label }}">{{ form.vence_el.label }}</label>
+                    {{ form.vence_el }}
+                    {{ form.vence_el.errors }}
+                    <span style="font-size:11px;color:var(--text-secondary);">
+                        {{ form.vence_el.help_text }}
+                    </span>
+                </div>
+
+                <div class="form-group full">
+                    <label for="{{ form.permite_respuesta.id_for_label }}"
+                           style="text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text-primary);display:flex;align-items:flex-start;gap:8px;">
+                        {{ form.permite_respuesta }}
+                        <span>{{ form.permite_respuesta.label }}</span>
+                    </label>
+                </div>
+
+                <div class="form-group full">
+                    <label for="{{ form.alcance.id_for_label }}">{{ form.alcance.label }}</label>
+                    {{ form.alcance }}
+                    {{ form.alcance.errors }}
+                    <span style="font-size:11px;color:var(--text-secondary);">
+                        {{ form.alcance.help_text }}
+                    </span>
+                </div>
+
+                <div class="form-group full" id="bloque-personas"
+                     {% if form.alcance.value != 'usuarios' %}hidden{% endif %}>
+                    <label for="buscar-personas">Personas específicas</label>
+                    <input type="search" id="buscar-personas"
+                           placeholder="Buscar por nombre, usuario, rol o profesional"
+                           aria-label="Buscar personas">
+                    {{ form.personas.errors }}
+                    <div class="personas-lista" id="personas-lista">
+                        {% for persona in personas %}
+                        <label class="persona-opcion"
+                               data-search="{{ persona.nombre|lower }} {{ persona.usuario.username|lower }} {{ persona.rol|lower }}{% if persona.profesional %} {{ persona.profesional.nombre_completo|lower }}{% endif %}">
+                            <input type="checkbox" name="personas"
+                                   value="{{ persona.usuario.pk }}"
+                                   {% if persona.usuario.pk in personas_seleccionadas %}checked{% endif %}>
+                            <span>
+                                <strong>{{ persona.nombre }}</strong>
+                                ({{ persona.usuario.username }})<br>
+                                <span class="persona-rol">
+                                    {{ persona.rol }}{% if persona.profesional %} · {{ persona.profesional.nombre_completo }}{% endif %}
+                                </span>
+                            </span>
+                        </label>
+                        {% empty %}
+                        <p style="font-size:13px;color:var(--text-secondary);margin:0;">
+                            No hay usuarios activos con rol para seleccionar.
+                        </p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <p id="resumen-destinatarios"
+               style="font-size:13px;color:var(--text-secondary);margin-top:16px;">
+                Se enviará a <strong>0</strong> personas.
+            </p>
+
+            <div class="form-actions">
+                <a href="{% url 'buzon:avisos_enviados' %}" class="btn btn-outline">Cancelar</a>
+                <button type="submit" class="btn btn-accent">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Enviar aviso
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{ totales_destinatarios|json_script:"totales-destinatarios" }}
+{{ plantilla_titulo|json_script:"plantilla-titulo" }}
+{{ plantilla_texto|json_script:"plantilla-texto" }}
+
+<script>
+    (function () {
+        const form = document.getElementById('aviso-form');
+        const alcance = document.getElementById('id_alcance');
+        const bloquePersonas = document.getElementById('bloque-personas');
+        const buscar = document.getElementById('buscar-personas');
+        const lista = document.getElementById('personas-lista');
+        const resumen = document.getElementById('resumen-destinatarios');
+        const totales = JSON.parse(
+            document.getElementById('totales-destinatarios').textContent
+        );
+        const plantillaTitulo = JSON.parse(
+            document.getElementById('plantilla-titulo').textContent
+        );
+        const plantillaTexto = JSON.parse(
+            document.getElementById('plantilla-texto').textContent
+        );
+        const botonPlantilla = document.getElementById('usar-plantilla');
+        const campoTitulo = document.getElementById('id_titulo');
+        const campoTexto = document.getElementById('id_texto');
+
+        function contar() {
+            let cantidad = 0;
+            if (alcance.value === 'todos') {
+                cantidad = totales.todos;
+            } else if (alcance.value === 'recepcion') {
+                cantidad = totales.recepcion;
+            } else if (alcance.value === 'profesionales') {
+                cantidad = totales.profesionales;
+            } else {
+                cantidad = lista.querySelectorAll(
+                    'input[type=checkbox]:checked'
+                ).length;
+            }
+            resumen.innerHTML = 'Se enviará a <strong>' + cantidad +
+                '</strong> persona' + (cantidad === 1 ? '' : 's') + '.';
+            return cantidad;
+        }
+
+        function actualizarBloque() {
+            bloquePersonas.hidden = alcance.value !== 'usuarios';
+            contar();
+        }
+
+        alcance.addEventListener('change', actualizarBloque);
+        lista.querySelectorAll('input[type=checkbox]').forEach(function (check) {
+            check.addEventListener('change', contar);
+        });
+
+        buscar.addEventListener('input', function () {
+            const consulta = this.value.trim().toLowerCase();
+            lista.querySelectorAll('.persona-opcion').forEach(function (opcion) {
+                opcion.hidden = consulta &&
+                    !opcion.dataset.search.includes(consulta);
+            });
+        });
+
+        botonPlantilla.addEventListener('click', function () {
+            campoTitulo.value = plantillaTitulo;
+            campoTexto.value = plantillaTexto;
+            campoTitulo.focus();
+        });
+
+        form.addEventListener('submit', function (evento) {
+            const cantidad = contar();
+            if (cantidad === 0) {
+                evento.preventDefault();
+                alert('Elegí al menos una persona para enviar el aviso.');
+                return;
+            }
+            const mensaje = 'Se enviará el aviso a ' + cantidad +
+                ' persona' + (cantidad === 1 ? '' : 's') + '. ¿Continuar?';
+            if (!confirm(mensaje)) {
+                evento.preventDefault();
+            }
+        });
+
+        actualizarBloque();
+    })();
+</script>
+
+{% endblock %}
