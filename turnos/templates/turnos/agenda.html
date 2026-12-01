@@ -542,6 +542,7 @@
     let consultando = false;
     let enviando = false;
     let dialogoAbierto = false;
+    let intervalo = null;
 
     if (!url || !contenido) return;
 
@@ -752,7 +753,7 @@
         ) return;
         consultando = true;
         try {
-            const respuesta = await fetch(url, {
+            const respuesta = await fetchSeguro(url, {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
                 credentials: 'same-origin'
             });
@@ -762,6 +763,9 @@
             actualizarEstados(data);
         } catch (error) {
             // Sin conexión: se conserva lo último mostrado.
+            if (error && error.codigo === 'sesion') {
+                window.clearInterval(intervalo);
+            }
         } finally {
             consultando = false;
         }
@@ -774,7 +778,7 @@
             const headers = {'X-Requested-With': 'XMLHttpRequest'};
             if (csrfToken) headers['X-CSRFToken'] = csrfToken;
 
-            const respuesta = await fetch(form.action, {
+            const respuesta = await fetchSeguro(form.action, {
                 method: 'POST',
                 body: new FormData(form),
                 credentials: 'same-origin',
@@ -785,6 +789,9 @@
             }
         } catch (error) {
             // Sin conexión: el formulario POST común sigue disponible.
+            if (error && error.codigo === 'sesion') {
+                window.clearInterval(intervalo);
+            }
         } finally {
             enviando = false;
         }
@@ -813,7 +820,7 @@
         enviarAccion(form);
     });
 
-    window.setInterval(actualizar, 30000);
+    intervalo = window.setInterval(actualizar, 30000);
     document.addEventListener('visibilitychange', function() {
         if (document.visibilityState === 'visible') actualizar();
     });

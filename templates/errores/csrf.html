@@ -1,0 +1,31 @@
+{% extends 'errores/_pagina_error.html' %}
+
+{% block title %}La página estuvo abierta demasiado tiempo — {{ nombre_centro }}{% endblock %}
+
+{% block icono %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    <circle cx="12" cy="12" r="8.6"></circle>
+    <path d="M12 7.4V12l3.2 1.9"></path>
+</svg>
+{% endblock %}
+
+{% block codigo %}<p class="error-codigo">Error de seguridad</p>{% endblock %}
+
+{% block titulo %}La página estuvo abierta demasiado tiempo o cambió tu sesión{% endblock %}
+
+{% block explicacion %}
+<p>Por seguridad no pudimos verificar el formulario. No se guardó nada.</p>
+<p>Volvé a la página anterior, recargala y probá de nuevo. La sesión dura una hora; si estuvo abierta más tiempo, es normal que tengas que iniciar sesión otra vez.</p>
+{% endblock %}
+
+{% block acciones %}
+<a class="error-btn error-btn--primario" href="{{ volver_url }}">Volver a la página anterior y recargarla</a>
+{% if not es_autenticado %}
+<a class="error-btn error-btn--secundario" href="{{ login_url }}">Iniciar sesión</a>
+{% endif %}
+{% if mostrar_buzon %}
+<a class="error-btn error-btn--secundario" href="{{ buzon_url }}">Avisar al administrador</a>
+{% endif %}
+<a class="error-btn error-btn--secundario" href="{{ inicio_url }}">Ir al inicio</a>
+{% endblock %}

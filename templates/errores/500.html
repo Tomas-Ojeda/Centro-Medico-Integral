@@ -1,0 +1,28 @@
+{% extends 'errores/_pagina_error.html' %}
+
+{% block title %}Algo salió mal de nuestro lado — {{ nombre_centro }}{% endblock %}
+
+{% block icono %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    <path d="M12 3 2.8 19.2a1.5 1.5 0 0 0 1.3 2.3h15.8a1.5 1.5 0 0 0 1.3-2.3L12 3Z"></path>
+    <path d="M12 9v4.5"></path>
+    <path d="M12 17.2h.01"></path>
+</svg>
+{% endblock %}
+
+{% block codigo %}<p class="error-codigo">Código {{ codigo }}</p>{% endblock %}
+
+{% block titulo %}Algo salió mal de nuestro lado{% endblock %}
+
+{% block explicacion %}
+<p>Tu información no se perdió. Probá de nuevo en un momento; si el problema sigue, avisá a administración indicando este código.</p>
+{% endblock %}
+
+{% block acciones %}
+<a class="error-btn error-btn--primario" href="{{ recargar_url }}">Reintentar</a>
+{% if mostrar_buzon %}
+<a class="error-btn error-btn--secundario" href="{{ buzon_url }}">Avisar al administrador</a>
+{% endif %}
+<a class="error-btn error-btn--secundario" href="{{ inicio_url }}">Ir al inicio</a>
+{% endblock %}

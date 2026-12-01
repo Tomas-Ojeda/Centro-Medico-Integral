@@ -104,7 +104,7 @@
 
     // Si hay un valor inicial (edición), cargar el nombre
     if (hiddenInput.value && !searchInput.value.trim()) {
-        fetch('/turnos/buscar-pacientes/?q=')
+        fetchSeguro('/turnos/buscar-pacientes/?q=')
             .then(r => r.json())
             .then(data => {
                 const p = data.results.find(x => x.id == hiddenInput.value);
@@ -112,7 +112,8 @@
                     searchInput.value = p.nombre_completo;
                     selectedPaciente = p;
                 }
-            });
+            })
+            .catch(() => {});
     }
 
     searchInput.addEventListener('input', function() {
@@ -125,7 +126,7 @@
         }
 
         timer = setTimeout(() => {
-            fetch(`/turnos/buscar-pacientes/?q=${encodeURIComponent(q)}`)
+            fetchSeguro(`/turnos/buscar-pacientes/?q=${encodeURIComponent(q)}`)
                 .then(r => r.json())
                 .then(data => {
                     if (data.results.length === 0) {
@@ -139,7 +140,8 @@
                         `).join('');
                     }
                     resultsDiv.classList.add('show');
-                });
+                })
+                .catch(() => {});
         }, 200);
     });
 
@@ -181,7 +183,7 @@
 
     // Si hay un valor inicial (edición), cargar el nombre
     if (hiddenInput.value && !searchInput.value.trim()) {
-        fetch('/turnos/buscar-profesionales/?q=')
+        fetchSeguro('/turnos/buscar-profesionales/?q=')
             .then(r => r.json())
             .then(data => {
                 const p = data.results.find(x => x.id == hiddenInput.value);
@@ -189,7 +191,8 @@
                     searchInput.value = p.nombre_completo;
                     selectedProfesional = p;
                 }
-            });
+            })
+            .catch(() => {});
     }
 
     searchInput.addEventListener('input', function() {
@@ -202,7 +205,7 @@
         }
 
         timer = setTimeout(() => {
-            fetch(`/turnos/buscar-profesionales/?q=${encodeURIComponent(q)}`)
+            fetchSeguro(`/turnos/buscar-profesionales/?q=${encodeURIComponent(q)}`)
                 .then(r => r.json())
                 .then(data => {
                     if (data.results.length === 0) {
@@ -216,7 +219,8 @@
                         `).join('');
                     }
                     resultsDiv.classList.add('show');
-                });
+                })
+                .catch(() => {});
         }, 200);
     });
 

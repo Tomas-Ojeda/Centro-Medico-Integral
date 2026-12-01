@@ -358,7 +358,7 @@ function resetCSV() {
 
 // ── API call ───────────────────────────────────────────────────
 async function llamarAPI(body) {
-    const resp = await fetch("{% url 'pacientes:importar' %}", {
+    const resp = await fetchSeguro("{% url 'pacientes:importar' %}", {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token }}' },
         body: JSON.stringify(body)
@@ -440,7 +440,7 @@ async function confirmar() {
     zf.scrollIntoView({behavior:'smooth'});
 
     try {
-        const resp = await fetch("{% url 'pacientes:guardar_importados' %}", {
+        const resp = await fetchSeguro("{% url 'pacientes:guardar_importados' %}", {
             method:'POST',
             headers:{'Content-Type':'application/json','X-CSRFToken':'{{ csrf_token }}'},
             body: JSON.stringify({pacientes: sel})

@@ -60,6 +60,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'consultorio_salto.middleware.ErroresMiddleware',
     'consultorio_salto.middleware.RolRequeridoMiddleware',
     'axes.middleware.AxesMiddleware',  # Debe ir después de AuthenticationMiddleware
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -123,6 +124,38 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
+CSRF_FAILURE_VIEW = 'consultorio_salto.views.fallo_csrf'
+
+# ─── Logging ────────────────────────────────────────────────────
+# Todo a stdout para que Render conserve los registros. No se fijan niveles
+# particulares de otros loggers: solo el canal propio de errores.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'consola': {
+            'format': '%(asctime)s %(levelname)s %(message)s',
+            'datefmt': '%Y-%m-%d %H:%M:%S',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'consola',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO'),
+    },
+    'loggers': {
+        'consultorio.errores': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
 
 # ─── django-axes: Bloqueo de fuerza bruta ──────────────────────
 AUTHENTICATION_BACKENDS = [
@@ -189,6 +222,10 @@ PROFESIONAL_PUEDE_LLAMAR_PACIENTE = (
 # BUZON_EMAIL_AVISO vacío = apagado. Puede ser una dirección de correo
 # o "True" para usar los emails de los superusuarios.
 BUZON_EMAIL_AVISO = os.environ.get('BUZON_EMAIL_AVISO', '').strip()
+
+# Aviso opcional de errores 500. Vacío = apagado. Reutiliza la configuración
+# SMTP de abajo y se limita a un correo cada 5 minutos por tipo de error.
+ERRORES_EMAIL_ADMIN = os.environ.get('ERRORES_EMAIL_ADMIN', '').strip()
 
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')

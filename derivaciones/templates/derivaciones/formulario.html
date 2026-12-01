@@ -102,7 +102,7 @@
         }
 
         timer = setTimeout(() => {
-            fetch("{% url 'derivaciones:buscar_profesionales' %}?q=" + encodeURIComponent(q))
+            fetchSeguro("{% url 'derivaciones:buscar_profesionales' %}?q=" + encodeURIComponent(q))
                 .then(r => r.json())
                 .then(data => {
                     if (data.results.length === 0) {
@@ -116,7 +116,8 @@
                         `).join('');
                     }
                     resultsDiv.classList.add('show');
-                });
+                })
+                .catch(() => {});
         }, 200);
     });
 

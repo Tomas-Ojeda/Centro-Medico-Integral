@@ -2,7 +2,10 @@ from django.contrib import admin
 from django.urls import path, include
 from django.shortcuts import redirect
 
+handler400 = 'consultorio_salto.views.error_400'
 handler403 = 'consultorio_salto.views.error_403'
+handler404 = 'consultorio_salto.views.error_404'
+handler500 = 'consultorio_salto.views.error_500'
 
 urlpatterns = [
     path('', lambda req: redirect('dashboard:index'), name='home'),

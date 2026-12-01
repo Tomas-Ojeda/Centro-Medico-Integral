@@ -1,0 +1,39 @@
+{% extends 'errores/_pagina_error.html' %}
+
+{% block title %}No tenés acceso a esta sección — {{ nombre_centro }}{% endblock %}
+
+{% block icono %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    <rect x="4.2" y="10" width="15.6" height="10.5" rx="2.2"></rect>
+    <path d="M8 10V7.2a4 4 0 0 1 8 0V10"></path>
+    <path d="M12 14.2v2.3"></path>
+</svg>
+{% endblock %}
+
+{% block codigo %}<p class="error-codigo">Error 403</p>{% endblock %}
+
+{% block titulo %}No tenés acceso a esta sección{% endblock %}
+
+{% block explicacion %}
+<p>{{ mensaje }}</p>
+<p>Si creés que es un error, podés pedir acceso al administrador. Tu usuario sigue activo y no se cambió nada.</p>
+{% endblock %}
+
+{% block acciones %}
+{% if mostrar_buzon %}
+<a class="error-btn error-btn--primario" href="{{ buzon_url }}">Pedir acceso al administrador</a>
+{% if volver_url != inicio_url %}
+<a class="error-btn error-btn--secundario" href="{{ volver_url }}">Volver a la página anterior</a>
+{% else %}
+<a class="error-btn error-btn--secundario" href="{{ inicio_url }}">Ir al inicio</a>
+{% endif %}
+{% elif not es_autenticado %}
+<a class="error-btn error-btn--primario" href="{{ login_url }}">Iniciar sesión</a>
+{% if volver_url != inicio_url %}
+<a class="error-btn error-btn--secundario" href="{{ volver_url }}">Volver a la página anterior</a>
+{% endif %}
+{% else %}
+<a class="error-btn error-btn--primario" href="{{ inicio_url }}">Ir al inicio</a>
+{% endif %}
+{% endblock %}

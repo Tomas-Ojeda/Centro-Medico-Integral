@@ -132,16 +132,33 @@ class MensajeCreateView(
             raise PermissionDenied('Este aviso no admite respuestas.')
         return destinatario.aviso
 
+    def _initial_desde_get(self, request):
+        """Valores iniciales desde la URL, limpios y acotados.
+
+        Se usan desde las páginas de error para precargar el asunto. No se
+        guarda nada hasta que la persona envía el formulario.
+        """
+        initial = {}
+        categoria = (request.GET.get('categoria') or '').strip().lower()
+        if categoria in Categoria.values:
+            initial['categoria'] = categoria
+        asunto = ' '.join(
+            str(request.GET.get('asunto') or '').split()
+        )[:120]
+        if asunto:
+            initial['asunto'] = asunto
+        return initial
+
     def get(self, request):
         aviso = None
-        initial = {}
+        initial = self._initial_desde_get(request)
         aviso_id = request.GET.get('aviso')
         if aviso_id:
             aviso = self._aviso_para_responder(request, aviso_id)
-            initial = {
+            initial.update({
                 'categoria': Categoria.PREGUNTA,
                 'asunto': f'Re: {aviso.titulo}'[:120],
-            }
+            })
         return render(
             request,
             self.template_name,

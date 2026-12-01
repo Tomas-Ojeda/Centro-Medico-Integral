@@ -1,0 +1,44 @@
+{% extends 'errores/_pagina_error.html' %}
+
+{% block title %}No encontramos esa página — {{ nombre_centro }}{% endblock %}
+
+{% block icono %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    <path d="M6.5 3.2h7.2l4.3 4.3v13.3H6.5z"></path>
+    <path d="M13.7 3.2v4.3h4.3"></path>
+    <path d="M9.4 12.2h5.2"></path>
+    <path d="M9.4 15.8h3.6"></path>
+</svg>
+{% endblock %}
+
+{% block codigo %}<p class="error-codigo">Error 404</p>{% endblock %}
+
+{% block titulo %}No encontramos esa página{% endblock %}
+
+{% block explicacion %}
+<p>Puede que el enlace esté roto o que la página ya no exista. No se perdió nada de tu información.</p>
+{% if es_autenticado %}
+<p>Podés seguir desde alguno de estos accesos.</p>
+{% else %}
+<p>Ingresá al sistema para seguir trabajando.</p>
+{% endif %}
+{% endblock %}
+
+{% block acciones %}
+{% if es_autenticado %}
+<a class="error-btn error-btn--primario" href="{% url 'dashboard:index' %}">Dashboard</a>
+<a class="error-btn error-btn--secundario" href="{% url 'pacientes:lista' %}">Pacientes</a>
+<a class="error-btn error-btn--secundario" href="{% url 'turnos:agenda' %}">Agenda</a>
+{% if es_admin %}
+<a class="error-btn error-btn--secundario" href="{% url 'buzon:bandeja' %}">Buzón</a>
+{% else %}
+<a class="error-btn error-btn--secundario" href="{% url 'buzon:lista' %}">Buzón</a>
+{% endif %}
+{% if mostrar_buzon %}
+<a class="error-btn error-btn--secundario" href="{{ buzon_url }}">Avisar al administrador</a>
+{% endif %}
+{% else %}
+<a class="error-btn error-btn--primario" href="{{ login_url }}">Ir al inicio de sesión</a>
+{% endif %}
+{% endblock %}

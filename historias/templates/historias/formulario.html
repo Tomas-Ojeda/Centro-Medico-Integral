@@ -162,7 +162,7 @@ async function quitarCampoAdicional(button) {
 
     const token = document.querySelector('meta[name="csrf-token"]');
     try {
-        const response = await fetch(button.dataset.url, {
+        const response = await fetchSeguro(button.dataset.url, {
             method: 'POST',
             headers: {
                 'X-CSRFToken': token ? token.content : '',

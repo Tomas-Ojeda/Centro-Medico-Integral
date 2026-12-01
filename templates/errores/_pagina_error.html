@@ -1,0 +1,339 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#14245c">
+    <meta name="description" content="Error en el sistema de {{ nombre_centro }}">
+    <title>{% block title %}Error — {{ nombre_centro }}{% endblock %}</title>
+
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon-180.png' %}">
+
+    <script>
+        /* Mismo criterio que el login: localStorage 'theme' o preferencia del sistema. */
+        (function () {
+            try {
+                var saved = localStorage.getItem('theme');
+                var dark = saved
+                    ? saved === 'dark'
+                    : window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+            } catch (error) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+
+    <style>
+        :root {
+            --error-indigo: #2b2096;
+            --error-navy: #1b2f8a;
+            --error-blue: #3682bc;
+            --error-sky: #8fbdf0;
+
+            --error-bg-start: color-mix(in srgb, var(--error-sky) 8%, #ffffff);
+            --error-bg-end: color-mix(in srgb, var(--error-sky) 26%, #ffffff);
+            --error-card: #ffffff;
+            --error-text: #1d2b4d;
+            --error-text-soft: #4a5a7a;
+            --error-border: color-mix(in srgb, var(--error-sky) 38%, #ffffff);
+            --error-tile: color-mix(in srgb, var(--error-sky) 34%, #ffffff);
+            --error-tile-fg: #1d4fa8;
+            --error-code-bg: color-mix(in srgb, var(--error-sky) 12%, #ffffff);
+            --error-hover: color-mix(in srgb, var(--error-sky) 14%, #ffffff);
+            --error-cta-start: var(--error-indigo);
+            --error-cta-end: color-mix(in srgb, var(--error-navy) 70%, var(--error-blue));
+            --error-on-accent: #ffffff;
+            --error-shadow: color-mix(in srgb, var(--error-navy) 18%, transparent);
+            --error-focus: var(--error-blue);
+        }
+
+        [data-theme="dark"] {
+            --error-bg-start: #081126;
+            --error-bg-end: #0f1f42;
+            --error-card: #101c3d;
+            --error-text: #e6eeff;
+            --error-text-soft: #a9b8d9;
+            --error-border: #263c6b;
+            --error-tile: color-mix(in srgb, var(--error-sky) 18%, #0b1430);
+            --error-tile-fg: var(--error-sky);
+            --error-code-bg: #0b1430;
+            --error-hover: #172a52;
+            --error-cta-start: color-mix(in srgb, var(--error-blue) 45%, var(--error-indigo));
+            --error-cta-end: var(--error-navy);
+            --error-shadow: rgba(0, 0, 0, 0.5);
+            --error-focus: var(--error-sky);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { -webkit-text-size-adjust: 100%; }
+        html, body {
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: clamp(12px, 3vw, 28px);
+            background:
+                radial-gradient(circle at 18% 8%, color-mix(in srgb, var(--error-sky) 18%, transparent), transparent 42%),
+                linear-gradient(155deg, var(--error-bg-start) 0%, var(--error-bg-end) 100%);
+            background-color: var(--error-bg-start);
+            color: var(--error-text);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        img, svg { max-width: 100%; }
+        a { color: inherit; }
+        :focus-visible {
+            outline: 3px solid var(--error-focus);
+            outline-offset: 2px;
+        }
+
+        .error-page {
+            width: 100%;
+            min-height: calc(100vh - (clamp(12px, 3vw, 28px) * 2));
+            min-height: calc(100dvh - (clamp(12px, 3vw, 28px) * 2));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(16px, 3vw, 26px);
+        }
+
+        .error-header {
+            width: 100%;
+            max-width: 620px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            text-align: center;
+        }
+        .error-logo {
+            flex: 0 0 auto;
+            width: 48px;
+            height: 48px;
+            display: grid;
+            place-items: center;
+            border-radius: 14px;
+            background: var(--error-card);
+            border: 1px solid color-mix(in srgb, var(--error-border) 75%, transparent);
+            box-shadow: 0 6px 18px color-mix(in srgb, var(--error-shadow) 55%, transparent);
+        }
+        .error-logo img {
+            width: 34px;
+            height: auto;
+            display: block;
+        }
+        .error-logo .logo--blanco { display: none; }
+        [data-theme="dark"] .error-logo .logo--color { display: none; }
+        [data-theme="dark"] .error-logo .logo--blanco { display: block; }
+        .error-centro {
+            font-size: clamp(12px, 2.4vw, 14px);
+            line-height: 1.35;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--error-text-soft);
+            overflow-wrap: anywhere;
+        }
+
+        .error-card {
+            width: 100%;
+            max-width: 620px;
+            padding: clamp(22px, 5vw, 40px);
+            border-radius: clamp(20px, 3vw, 28px);
+            border: 1px solid color-mix(in srgb, var(--error-border) 78%, transparent);
+            background: var(--error-card);
+            box-shadow:
+                0 24px 70px var(--error-shadow),
+                0 2px 6px color-mix(in srgb, var(--error-navy) 8%, transparent);
+            text-align: center;
+        }
+
+        .error-icono {
+            width: 66px;
+            height: 66px;
+            margin: 0 auto 18px;
+            border-radius: 18px;
+            display: grid;
+            place-items: center;
+            color: var(--error-tile-fg);
+            background: var(--error-tile);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error-blue) 18%, transparent);
+        }
+        .error-icono svg {
+            width: 34px;
+            height: 34px;
+            display: block;
+        }
+
+        .error-codigo {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            max-width: 100%;
+            margin-bottom: 12px;
+            padding: 4px 11px;
+            border: 1px solid var(--error-border);
+            border-radius: 999px;
+            background: var(--error-code-bg);
+            color: var(--error-text);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            letter-spacing: 0.03em;
+            overflow-wrap: anywhere;
+        }
+
+        .error-titulo {
+            font-size: clamp(22px, 4.6vw, 30px);
+            line-height: 1.18;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--error-text);
+            overflow-wrap: anywhere;
+        }
+
+        .error-explicacion {
+            margin-top: 12px;
+            color: var(--error-text-soft);
+            font-size: clamp(14px, 2.8vw, 15.5px);
+            line-height: 1.65;
+            overflow-wrap: anywhere;
+        }
+        .error-explicacion p + p { margin-top: 10px; }
+        .error-explicacion strong {
+            color: var(--error-text);
+            font-weight: 600;
+        }
+
+        .error-acciones {
+            margin-top: clamp(20px, 4vw, 28px);
+            padding-top: 18px;
+            border-top: 1px solid var(--error-border);
+            text-align: left;
+        }
+        .error-acciones h2 {
+            margin-bottom: 12px;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--error-text-soft);
+        }
+        .error-botones {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .error-btn {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0 16px;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.25;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .error-btn:hover { transform: translateY(-1px); }
+        .error-btn--primario {
+            background: linear-gradient(135deg, var(--error-cta-start) 0%, var(--error-cta-end) 100%);
+            color: var(--error-on-accent);
+            box-shadow: 0 10px 22px color-mix(in srgb, var(--error-navy) 26%, transparent);
+        }
+        .error-btn--secundario {
+            background: transparent;
+            border-color: var(--error-border);
+            color: var(--error-text);
+        }
+        .error-btn--secundario:hover { background: var(--error-hover); }
+
+        .error-pie {
+            width: 100%;
+            max-width: 620px;
+            text-align: center;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--error-text-soft);
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 380px) {
+            body { padding: 8px; }
+            .error-page {
+                min-height: calc(100vh - 16px);
+                min-height: calc(100dvh - 16px);
+                gap: 12px;
+            }
+            .error-card { padding: 20px 16px; border-radius: 20px; }
+            .error-header { gap: 9px; }
+            .error-logo { width: 42px; height: 42px; border-radius: 12px; }
+            .error-logo img { width: 29px; }
+            .error-botones { flex-direction: column; }
+            .error-btn { width: 100%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+            .error-btn:hover { transform: none; }
+        }
+    </style>
+</head>
+<body>
+    <main class="error-page">
+        <header class="error-header">
+            <div class="error-logo" aria-hidden="true">
+                <img class="logo--color"
+                     src="{% static 'img/logo-color-transparente.png' %}"
+                     alt="" width="605" height="512" decoding="async">
+                <img class="logo--blanco"
+                     src="{% static 'img/logo-blanco-256.png' %}"
+                     alt="" width="303" height="256" decoding="async">
+            </div>
+            <p class="error-centro">{{ nombre_centro }}</p>
+        </header>
+
+        <section class="error-card" aria-labelledby="error-titulo">
+            <div class="error-icono" aria-hidden="true">
+                {% block icono %}{% endblock %}
+            </div>
+
+            {% block codigo %}{% endblock %}
+
+            <h1 class="error-titulo" id="error-titulo">
+                {% block titulo %}Ocurrió un error{% endblock %}
+            </h1>
+
+            <div class="error-explicacion">
+                {% block explicacion %}{% endblock %}
+            </div>
+
+            <section class="error-acciones" aria-labelledby="error-acciones-titulo">
+                <h2 id="error-acciones-titulo">Qué podés hacer</h2>
+                <div class="error-botones">
+                    {% block acciones %}{% endblock %}
+                </div>
+            </section>
+        </section>
+
+        <footer class="error-pie">
+            Sistema interno de {{ nombre_centro }}.
+        </footer>
+    </main>
+</body>
+</html>

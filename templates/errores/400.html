@@ -1,0 +1,31 @@
+{% extends 'errores/_pagina_error.html' %}
+
+{% block title %}No pudimos procesar la solicitud — {{ nombre_centro }}{% endblock %}
+
+{% block icono %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    <path d="M12 3 2.8 19.2a1.5 1.5 0 0 0 1.3 2.3h15.8a1.5 1.5 0 0 0 1.3-2.3L12 3Z"></path>
+    <path d="M12 9v4.5"></path>
+    <path d="M12 17.2h.01"></path>
+</svg>
+{% endblock %}
+
+{% block codigo %}<p class="error-codigo">Error 400</p>{% endblock %}
+
+{% block titulo %}No pudimos procesar la solicitud{% endblock %}
+
+{% block explicacion %}
+<p>La solicitud llegó incompleta o con un formato que no pudimos interpretar. No se guardó nada.</p>
+<p>Volvé a intentarlo desde la página anterior.</p>
+{% endblock %}
+
+{% block acciones %}
+<a class="error-btn error-btn--primario" href="{{ inicio_url }}">Ir al inicio</a>
+{% if volver_url != inicio_url %}
+<a class="error-btn error-btn--secundario" href="{{ volver_url }}">Volver a la página anterior</a>
+{% endif %}
+{% if not es_autenticado %}
+<a class="error-btn error-btn--secundario" href="{{ login_url }}">Iniciar sesión</a>
+{% endif %}
+{% endblock %}

@@ -276,6 +276,7 @@ Acceder en `http://localhost`
 | `PAGOS_VISIBLES_PARA_PROFESIONAL` | No | `True`/`False` (default: `False`) |
 | `PROFESIONAL_PUEDE_LLAMAR_PACIENTE` | No | `True`/`False` (default: `True`). Permite al profesional marcar que su paciente pasó a consultorio |
 | `BUZON_EMAIL_AVISO` | No | Aviso por email de mensajes nuevos del buzón. Vacío = apagado (default). Acepta una dirección o `True` para enviar a los emails de los superusuarios |
+| `ERRORES_EMAIL_ADMIN` | No | Correo que recibe avisos de errores 500. Vacío = apagado. Reutiliza `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_PORT`, `EMAIL_USE_TLS` y `DEFAULT_FROM_EMAIL`; limita a un correo cada 5 minutos por tipo de error |
 | `EMAIL_HOST` | Solo si hay aviso | Servidor SMTP para el aviso del buzón |
 | `EMAIL_HOST_USER` | Solo si hay aviso | Usuario SMTP |
 | `EMAIL_HOST_PASSWORD` | Solo si hay aviso | Contraseña o clave de aplicación SMTP (nunca se documenta en el repositorio) |
